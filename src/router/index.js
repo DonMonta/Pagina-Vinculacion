@@ -27,7 +27,7 @@ import Det_DepartView from '../views/Admin/Detalle_Departamento/Det_DepartView.v
 
 const routes = [
   {
-    path: '/site-login',
+    path: '/', // CAMBIA ESTO (Antes era '/site-login')
     name: 'login',
     component: LoginView
   },

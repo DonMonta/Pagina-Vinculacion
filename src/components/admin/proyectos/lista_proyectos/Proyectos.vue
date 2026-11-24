@@ -584,7 +584,7 @@
 
                                         <td class="p-3 text-center" v-if="int.estado === 0">
                                             <div v-if="int.anexo_integrante" class="flex justify-center">
-                                                <a :href="`http://vinculacion.test/Documentos/Vinculación/Bajas_Docentes/Anexo/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
+                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/Bajas_Docentes/Anexo/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
                                                     target="_blank"
                                                     class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                                                     title="Ver documento PDF">
@@ -600,7 +600,7 @@
                                         </td>
                                         <td class="p-3 text-center" v-else>
                                             <div v-if="int.anexo_integrante" class="flex justify-center">
-                                                <a :href="`http://vinculacion.test/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
+                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
                                                     target="_blank"
                                                     class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                                                     title="Ver documento PDF">
@@ -616,7 +616,7 @@
                                         </td>
                                         <td class="p-3 text-center">
                                             <div v-if="int.anexo_integrante2" class="flex justify-center">
-                                                <a :href="`http://vinculacion.test/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante2}`"
+                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante2}`"
                                                     target="_blank"
                                                     class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                                                     title="Ver documento PDF">
@@ -5395,7 +5395,7 @@ export default {
             return 'text-green-600 dark:text-green-400';
         },
         cooperadoresFiltrados() {
-            console.log(this.empresasAgregadas2);
+            //console.log(this.empresasAgregadas2);
             return this.empresasAgregadas2.filter(emp => emp && emp.ruc !== '0860000830001');
         },
         // Calcula dinámicamente la suma del presupuesto del proyecto en tiempo real
@@ -6606,7 +6606,7 @@ export default {
                     });
                 }
                 const nombreArchivo = data.proyecto.proyect_archivo;
-                console.log(data.proyecto)
+                //console.log(data.proyecto)
                 this.editForm = {
                     proyect_id: data.proyecto.proyect_id,
                     proyect_cod: data.proyecto.proyect_cod || '',
@@ -6692,7 +6692,7 @@ export default {
                     bibliografias: data.proyecto.invi_bibliografias ? [...data.proyecto.invi_bibliografias] : [],
                     proyect_archivo: nombreArchivo || '',
                     pdfurlarchivo: nombreArchivo
-                        ? `http://192.168.1.112:8082/Documentos/Vinculación/Evidencia_Proyect/${data.proyecto.proyect_cod}/${nombreArchivo}`
+                        ? `https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/Evidencia_Proyect/${data.proyecto.proyect_cod}/${nombreArchivo}`
                         : null
 
                 };
@@ -7556,14 +7556,14 @@ export default {
 
                         const archivoViejo = this.editForm.proyect_archivo;
                         uploadResp = await this.uploadarpdfchivo(this.editForm.proyect_cod, archivoViejo);
-                        console.log(uploadResp);
+                        //console.log(uploadResp);
                         if (uploadResp && uploadResp.filename) {
                                 //Asignar el nombre del archivo a la variable certificado_matricula
                             payload.proyect_archivo = uploadResp.filename;
                         }
                     }else{
                         uploadResp = await this.uploadarpdfchivo(this.editForm.proyect_cod);
-                        console.log(uploadResp);
+                        //console.log(uploadResp);
                         if (uploadResp && uploadResp.filename) {
                                 //Asignar el nombre del archivo a la variable certificado_matricula
                             payload.proyect_archivo = uploadResp.filename;

@@ -731,7 +731,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import Modal from '@/components/Modal/Modal.vue'
+/*import Modal from '@/components/Modal/Modal.vue'
 
 const isProfileAddressModal = ref(false)
 const isEditModalOpen = ref(false)
@@ -746,7 +746,7 @@ defineExpose({
   isProfileAddressModal,
   isEditModalOpen,
   cerrarModalDesdeAfuera
-})
+})*/
 </script>
 <script>
 import API from "@/assets/js/services/axios";
@@ -784,6 +784,7 @@ export default {
       selectedStatus: "", // Nuevo: estado seleccionado
       isFilterDropdownOpen: false, // Nuevo: control del menu
       isProfileAddressModal: false,
+      isEditModalOpen: false,
       cargando: false,
       password: '',
       currentPage: 1,
@@ -1062,7 +1063,7 @@ export default {
           ad_archivo_url: user.ad_archivo_url
         };
         
-        this.$.setupState.isEditModalOpen = true;
+        this.isEditModalOpen = true;
       } catch (e) {
         console.error("❌ Error:", error.response?.data || e);
       } finally {
@@ -1197,7 +1198,7 @@ export default {
         }
 
         mostraralertas2(res.data.mensaje || 'PEI registrado con éxito', 'success');
-        this.$.setupState.isProfileAddressModal = false;
+        this.isProfileAddressModal = false;
         this.limpiarFormulario();
         this.actualizar();
 
@@ -1250,7 +1251,7 @@ export default {
 
         // 4. Notificamos éxito y cerramos el modal
         mostraralertas2(response.data.mensaje || 'PEI actualizado con éxito', 'success');
-        this.$.setupState.isEditModalOpen = false;
+        this.isEditModalOpen = false;
         this.limpiarFormulario();
         this.actualizar();
 

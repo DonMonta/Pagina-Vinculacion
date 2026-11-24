@@ -347,7 +347,7 @@ export default {
             const resEvaluacion = await API.get(`${this.baseUrl}/getCatedraEvaluacion`, {
               params: { cedula: this.PersonalInfo.CIInfPer }
             });
-            console.log("Respuesta Evaluación:", resEvaluacion.data); // Debug
+            //console.log("Respuesta Evaluación:", resEvaluacion.data); // Debug
 
             if (resEvaluacion.data.data && resEvaluacion.data.data.ACTIVO === 1) {
               this.evaluacionActiva = true;

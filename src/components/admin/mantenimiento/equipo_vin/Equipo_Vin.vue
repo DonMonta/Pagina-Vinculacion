@@ -105,7 +105,7 @@
             </td>
             <td class="p-3 text-center">
               <div v-if="post.evidencia_arch" class="flex justify-center">
-                <a :href="`http://192.168.1.112:8082/Documentos/Vinculación/EquipoVincula/${post.ciinfper_doc}/${post.evidencia_arch}`"
+                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/EquipoVincula/${post.ciinfper_doc}/${post.evidencia_arch}`"
                   target="_blank"
                   class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                   title="Ver documento PDF">
@@ -363,7 +363,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import Modal from '@/components/Modal/Modal.vue'
+/*import Modal from '@/components/Modal/Modal.vue'
 
 const isProfileAddressModal = ref(false)
 const isEditModalOpen = ref(false)
@@ -377,7 +377,7 @@ defineExpose({
   isProfileAddressModal,
   isEditModalOpen,
   cerrarModalDesdeAfuera
-})
+})*/
 </script>
 <script>
 import API from "@/assets/js/services/axios";
@@ -410,6 +410,7 @@ export default {
       filteredarray: [],
       searchQuery: "",
       isProfileAddressModal: false,
+      isEditModalOpen: false,
       cargando: false,
       currentPage: 1,
       lastPage: 1,
@@ -559,17 +560,17 @@ export default {
   
         // Finalmente asignamos el rol
         this.formularioRolesID = user.id_equipo_roles;
-        this.$.setupState.isEditModalOpen = true;
+        this.isEditModalOpen = true;
 
       }catch(e){
-        console.log(e)
+        //console.log(e)
       }finally{
         this.botonCargando = null;
       }
     },
     cerrarModalGeneral() {
-      this.$.setupState.isProfileAddressModal = false;
-      this.$.setupState.isEditModalOpen = false;
+      this.isProfileAddressModal = false;
+      this.isEditModalOpen = false;
       this.limpiarFormulario();
     },
     limpiarFormulario() {
@@ -640,7 +641,7 @@ export default {
           return {
             ...item,
             ad_archivo_url: item.evidencia_arch
-              ? `http://192.168.1.112:8082/Documentos/Vinculación/EquipoVincula/${cedula}/${item.evidencia_arch}`
+              ? `https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Vinculación/EquipoVincula/${cedula}/${item.evidencia_arch}`
               : null
           };
         });
@@ -699,7 +700,7 @@ export default {
          };
         const exito = await enviarsolig('POST', params, `${this.baseUrl}/invi_equipo_depart`, 'Asignación registrada éxito');
         if (exito) {
-          this.$.setupState.isProfileAddressModal = false;
+          this.isProfileAddressModal = false;
           this.limpiarFormulario();
           this.actualizar();
         }
@@ -732,7 +733,7 @@ export default {
          };
         const exito = await enviarsolig('PUT', params, `${this.baseUrl}/invi_equipo_depart/${this.idEquipoDepartEdit}`, 'Asignación actualizada con éxito');
         if (exito) {
-          this.$.setupState.isEditModalOpen = false;
+          this.isEditModalOpen = false;
           this.limpiarFormulario();
           this.actualizar();
         }
