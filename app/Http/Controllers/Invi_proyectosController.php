@@ -3262,4 +3262,22 @@ class Invi_proyectosController extends Controller
             ], 500);
         }
     }
+    public function verEvidenciaProyecto($codigoProyecto, $filename)
+    {
+        $codigoSeguro = basename($codigoProyecto);
+        $archivoSeguro = basename($filename);
+
+        $path = public_path("Documentos/Vinculación/Evidencia_Proyect/{$codigoSeguro}/{$archivoSeguro}");
+
+        if (!File::exists($path)) {
+            return response()->json(['message' => 'El documento de evidencia no existe.'], 404);
+        }
+
+        $contenido = File::get($path);
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"',
+        ]);
+    }
 }

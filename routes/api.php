@@ -88,6 +88,8 @@ Route::prefix('vin')->group(function () {
         Route::post('subir_archivo_pei', [PeiController::class, 'uploadArchivo']);
         //Definición de la ruta endpoint para eliminar un archivo
         Route::post('eliminar_archivo', [PeiController::class, 'deleteArchivo']);
+        //Definición de la ruta endpoint para ver un archivo
+        Route::get('ver-archivo-pei', [PeiController::class, 'verArchivoPei']);
         //Definición de la ruta endpoint para el recurso Subsistemas_pei, perimitiendo operaciones CRUD
         Route::apiResource("subsistemas_pei", Subsistemas_peiController::class);
         //Definición de la ruta endpoint para el recurso Objetivos_pei, perimitiendo operaciones CRUD
@@ -124,6 +126,8 @@ Route::prefix('vin')->group(function () {
         //Definicion para obtener la foto del docente
         //Definición de ruta para subir un archivo
         Route::post('subir_archivo_anexo', [Invi_proyectosController::class, 'uploadArchivo']);
+        //Definición de ruta para obtener los anexos de un proyecto
+        Route::get('ver-evidencia-proyecto/{codigoProyecto}/{filename}', [Invi_proyectosController::class, 'verEvidenciaProyecto']);
         //Definición de ruta para subir un archivo
         Route::post('subir_archivo_anexo_darbaja', [Invi_proyectosController::class, 'uploadArchivoDarBaja']);
         //Definición de endpoint para guardar/reemplazar un integrante (modo nuevo o reemplazo)
@@ -132,6 +136,8 @@ Route::prefix('vin')->group(function () {
         Route::get('dashboard/stats', [Invi_proyectosController::class, 'getStats']);
         //Definición de endpoint para el recurso Agenda_ODS, perimitiendo operaciones CRUD
         Route::apiResource("agenda_ods", Agenda_ODSController::class);
+         //Definición de ruta para obtener los anexos de una agenda ods
+        Route::get('ver-agenda-ods', [Agenda_ODSController::class, 'verAnexo']);
         //Definición de endpoint para el recurso ODS, perimitiendo operaciones CRUD
         Route::apiResource("ods", ODSController::class);
         //Denificion de endpoint para habilitar e inhabilitar un Agenda ODS
@@ -234,6 +240,8 @@ Route::prefix('vin')->group(function () {
         Route::get('getRolesVinculacion', [Invi_equipo_departController::class, 'getRolesVinculacion']);
         //Definición de endpoint para subir un archivo
         Route::post('subir_archivo_quipovincu', [Invi_equipo_departController::class, 'uploadArchivo']);
+        //Definición de endpoint para obtener el archivo del equipo de investigación
+        Route::get('ver-equipo-invest', [Invi_equipo_departController::class, 'verArchivoEquipo']);
         /**
          * Endpoints del controlador Invi_responsableController
          * Los endpoints aquí son de tipo: API Resource el cual permite la creación (post), 
@@ -247,11 +255,13 @@ Route::prefix('vin')->group(function () {
         Route::delete('inhabilitar_responsable/{id}', [Invi_responsableController::class, 'destroy']);
         //Definición de endpoint para subir un archivo
         Route::post('subir_archivo_responsable', [Invi_responsableController::class, 'uploadArchivo']);
+        //Definición de endpoint para obtener los anexos de los responsables de investigación por facultad
+        Route::get('ver-anexo-responsable', [Invi_responsableController::class, 'verArchivoResponsable']);
         //Definición de endpoint para obtener las facultades de Vinculación
         Route::get('getFacultadesVinculacion', [Invi_responsableController::class, 'getFacultadesVinculacion']);
         Route::get('getCarrerasFacultad/{idfacultad}', [DirectorCarrerasController::class, 'ObtCarrerasFacultad']);
         Route::get('obtnercarreraindv/{id}', [DirectorCarrerasController::class, 'obtnercarreraindv']);
-        
+
         /**
          * --------------------------------------------------------------------------
          * Rutas de Gestión de Convocatorias (Invi_convocatoriaController)
@@ -268,6 +278,8 @@ Route::prefix('vin')->group(function () {
         Route::delete('inhabilitar_convocatoria/{id}', [Invi_convocatoriaController::class, 'destroy']);
         //Definición de endpoint para subir un archivo
         Route::post('subir_archivo_convocatoria', [Invi_convocatoriaController::class, 'uploadArchivo']);
+        //Definición de endpoint para obtener los anexos de una convocatoria
+        Route::get('ver-archivo-convocatoria', [Invi_convocatoriaController::class, 'verArchivoConvocatoria']);
         //Definición de endpoint para listar convocatorias
         Route::get('listar_convocatorias', [Invi_convocatoriaController::class, 'listconvocatoria']);
         /**

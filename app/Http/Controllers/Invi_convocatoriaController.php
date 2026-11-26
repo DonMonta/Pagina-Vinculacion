@@ -504,4 +504,26 @@ class Invi_convocatoriaController extends Controller
             ->update(['estado' => 0,
                 'habilitar_edicion' => 0]);
     }
+    public function verArchivoConvocatoria(Request $request)
+    {
+        $numSeguro = basename($request->query('num_convocatoria'));
+        $archivoSeguro = basename($request->query('archivo'));
+
+        if (!$numSeguro || !$archivoSeguro) {
+            return response()->json(['message' => 'Parámetros incompletos.'], 400);
+        }
+
+        $path = public_path("Documentos/Vinculación/Convocatorias/{$numSeguro}/{$archivoSeguro}");
+
+        if (!File::exists($path)) {
+            return response()->json(['message' => 'El documento solicitado no existe.'], 404);
+        }
+
+        $contenido = File::get($path);
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"'
+        ]);
+    }
 }
