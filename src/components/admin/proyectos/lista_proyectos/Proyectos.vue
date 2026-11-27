@@ -1,6 +1,95 @@
 <template>
     <div
         class="overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
+        <div
+            class="mb-8 bg-white dark:bg-gray-900 rounded-2xl shadow-theme-md border border-gray-200 dark:border-gray-800 p-6">
+            <div class="flex flex-col lg:flex-row gap-6 items-center justify-between">
+
+                <!-- Sección Izquierda: Tarjetas de Variables y Fórmula -->
+                <div class="w-full lg:w-3/5 flex flex-col gap-5">
+                    <!-- Tarjetas -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <!-- TP -->
+                        <div
+                            class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700 text-center">
+                            <p class="text-xs text-gray-500 dark:text-gray-400 font-semibold mb-1">Total Proyectos (TP)
+                            </p>
+                            <h3 class="text-2xl font-bold text-gray-800 dark:text-white">{{ stats.TP || 0 }}</h3>
+                        </div>
+                        <!-- TPyRF -->
+                        <div
+                            class="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-100 dark:border-indigo-800/30 text-center">
+                            <p class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold mb-1">Financiamiento
+                                (TPyRF)</p>
+                            <h3 class="text-2xl font-bold text-indigo-700 dark:text-indigo-300">{{ stats.TPyRF || 0 }}
+                            </h3>
+                        </div>
+                        <!-- TPyCI -->
+                        <div
+                            class="bg-sky-50 dark:bg-sky-900/20 p-4 rounded-xl border border-sky-100 dark:border-sky-800/30 text-center">
+                            <p class="text-xs text-sky-600 dark:text-sky-400 font-semibold mb-1">Red Int. (TPyCI)</p>
+                            <h3 class="text-2xl font-bold text-sky-700 dark:text-sky-300">{{ stats.TPyCI || 0 }}</h3>
+                        </div>
+                        <!-- TPyCN -->
+                        <div
+                            class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-xl border border-teal-100 dark:border-teal-800/30 text-center">
+                            <p class="text-xs text-teal-600 dark:text-teal-400 font-semibold mb-1">Red Nac. (TPyCN)</p>
+                            <h3 class="text-2xl font-bold text-teal-700 dark:text-teal-300">{{ stats.TPyCN || 0 }}</h3>
+                        </div>
+                    </div>
+
+                    <!-- Fórmula Visual -->
+                    <div
+                        class="bg-gray-50 dark:bg-gray-800/50 rounded-xl py-3 px-4 border border-gray-100 dark:border-gray-700 flex items-center justify-center overflow-x-auto text-sm sm:text-base">
+                        <div class="flex items-center gap-3 text-gray-700 dark:text-gray-300 font-serif">
+                            <span class="font-bold italic text-gray-900 dark:text-white">IP = </span>
+                            <span>100 &times;</span>
+                            <div class="flex flex-col items-center">
+                                <span class="border-b-2 border-gray-400 dark:border-gray-600 px-4 pb-1 tracking-wider">
+                                    <span
+                                        class="text-indigo-600 dark:text-indigo-400 font-semibold font-sans">TPyRF</span>
+                                    +
+                                    <span class="text-sky-600 dark:text-sky-400 font-semibold font-sans">TPyCI</span> +
+                                    <span class="text-teal-600 dark:text-teal-400 font-semibold font-sans">TPyCN</span>
+                                </span>
+                                <span
+                                    class="pt-1 font-semibold text-gray-600 dark:text-gray-400 font-sans tracking-wider">TP</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sección Derecha: Resultado y Escala -->
+                <div class="w-full lg:w-2/5 flex flex-col items-center justify-center p-4 rounded-xl"
+                    :class="escalaIndicador.bgClass">
+                    <h2 class="text-sm font-bold uppercase tracking-wider mb-2" :class="escalaIndicador.textClass">
+                        {{ escalaIndicador.label }}
+                    </h2>
+                    <div class="flex items-baseline gap-1">
+                        <span class="text-5xl font-black" :class="escalaIndicador.textClass">{{ porcentajeIP }}</span>
+                        <span class="text-2xl font-bold" :class="escalaIndicador.textClass">%</span>
+                    </div>
+                    <p class="text-xs mt-2 text-center font-medium opacity-80" :class="escalaIndicador.textClass">
+                        Indicador de Investigación e Innovación (IP)
+                    </p>
+
+                    <!-- Barra de progreso -->
+                    <div class="w-full bg-white/50 dark:bg-black/20 rounded-full h-2.5 mt-4 overflow-hidden">
+                        <div class="h-2.5 rounded-full transition-all duration-1000 ease-out"
+                            :class="escalaIndicador.barClass" :style="{ width: `${Math.min(porcentajeIP, 100)}%` }">
+                        </div>
+                    </div>
+                    <div class="w-full flex justify-between text-[10px] mt-1 opacity-70 font-bold"
+                        :class="escalaIndicador.textClass">
+                        <span>0%</span>
+                        <span>13%</span>
+                        <span>26%</span>
+                        <span>40%+</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto">
                 <!-- Buscador por código -->
@@ -27,6 +116,26 @@
                             {{ conv.num_convocatoria ? conv.num_convocatoria + ' - ' : '' }}
                         </option>
                     </select>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 mt-2 sm:mt-0 w-full sm:w-auto">
+                    <button @click="abrirModalCSVGeneral"
+                        class="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg transition-all shadow-sm shadow-emerald-200 dark:shadow-none hover:shadow-md active:scale-95">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        CSV Participantes CACES
+                    </button>
+                    <button @click="abrirModalCSVPresupuesto"
+                        class="w-full sm:w-auto flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 px-4 rounded-lg transition-all shadow-sm shadow-teal-200">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        CSV Presupuesto
+                    </button>
+                    <!-- NUEVO BOTÓN: CSV Proyectos -->
+                    <button @click="abrirModalCSVProyectos"
+                        class="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg transition-all shadow-sm shadow-indigo-200">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        CSV Proyectos
+                    </button>
                 </div>
             </div>
         </div>
@@ -371,8 +480,21 @@
                                         </div>
                                     </div>
 
-                                    <div v-if="formInt.reemplazado == 1 || modoNuevo || formInt.anexo_integrante2==null" class="md:col-span-2">
+                                    <div class="md:col-span-2">
                                         <label class="block text-[10px] font-bold mb-1">Documento Respaldo (PDF)</label>
+                                        <!-- NUEVO: Indicador y botón si ya existe un anexo guardado -->
+                                        <div v-if="!modoNuevo && formInt.anexo_integrante2" class="mb-3 p-3 bg-green-50 border border-green-200 rounded-xl flex items-center justify-between animate-fadeIn">
+                                            <span class="text-[11px] text-green-700 font-bold flex items-center gap-2">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                Anexo actual guardado
+                                            </span>
+                                            <button type="button" 
+                                                    @click="verAnexoSeguro(integranteEdit?.cedula, formInt.anexo_integrante2)"
+                                                    :disabled="cargandoPdf"
+                                                    class="text-[10px] bg-green-600 text-white px-3 py-1.5 rounded-lg shadow-sm hover:bg-green-700 transition-colors disabled:opacity-50">
+                                                {{ cargandoPdf ? 'Abriendo...' : 'Ver PDF Actual' }}
+                                            </button>
+                                        </div>
                                         <div @click="$refs.fileFoto.click()"
                                             class="relative flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-all"
                                             :class="archivoPreviewName ? 'border-brand-500 bg-brand-50/20' : 'border-gray-300 hover:border-brand-400 bg-gray-50 dark:bg-gray-800/50'">
@@ -584,49 +706,70 @@
 
                                         <td class="p-3 text-center" v-if="int.estado === 0">
                                             <div v-if="int.anexo_integrante" class="flex justify-center">
-                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/Bajas_Docentes/Anexo/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
-                                                    target="_blank"
-                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                                                <button type="button"
+                                                    @click="verAnexoTablaBajasSeguro(int.ciinfper_doc || int.ciinfper_est, int.anexo_integrante, 'anexob_' + int.id_deta_invi_proyect)"
+                                                    :disabled="botonCargando === 'anexob_' + int.id_deta_invi_proyect"
+                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                     title="Ver documento PDF">
-                                                    <svg width="18" height="18" fill="none" stroke="currentColor"
-                                                        stroke-width="2" viewBox="0 0 24 24">
-                                                        <path
-                                                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                    
+                                                    <!-- Spinner individual -->
+                                                    <svg v-if="botonCargando === 'anexob_' + int.id_deta_invi_proyect" class="animate-spin h-[18px] w-[18px]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                    </svg>
+
+                                                    <!-- Ícono PDF -->
+                                                    <svg v-else width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                                         <path d="M9 15h6M9 11h6" />
                                                     </svg>
-                                                </a>
+                                                </button>
                                             </div>
                                             <span v-else class="text-[10px] text-gray-300 italic">Sin anexo</span>
                                         </td>
                                         <td class="p-3 text-center" v-else>
                                             <div v-if="int.anexo_integrante" class="flex justify-center">
-                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante}`"
-                                                    target="_blank"
-                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                                                <button type="button"
+                                                    @click="verAnexoTablaSeguro(int.ciinfper_doc || int.ciinfper_est, int.anexo_integrante, 'anexo1_' + int.id_deta_invi_proyect)"
+                                                    :disabled="botonCargando === 'anexo1_' + int.id_deta_invi_proyect"
+                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                     title="Ver documento PDF">
-                                                    <svg width="18" height="18" fill="none" stroke="currentColor"
-                                                        stroke-width="2" viewBox="0 0 24 24">
-                                                        <path
-                                                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                    
+                                                    <!-- Spinner individual -->
+                                                    <svg v-if="botonCargando === 'anexo1_' + int.id_deta_invi_proyect" class="animate-spin h-[18px] w-[18px]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                    </svg>
+
+                                                    <!-- Ícono PDF -->
+                                                    <svg v-else width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                                         <path d="M9 15h6M9 11h6" />
                                                     </svg>
-                                                </a>
+                                                </button>
                                             </div>
                                             <span v-else class="text-[10px] text-gray-300 italic">Sin anexo</span>
                                         </td>
                                         <td class="p-3 text-center">
                                             <div v-if="int.anexo_integrante2" class="flex justify-center">
-                                                <a :href="`https://vinculacionconlasociedad.utelvt.edu.ec/vinbackend/Documentos/Vinculación/AnexoIntegrante/${int.ciinfper_doc || int.ciinfper_est}/${int.anexo_integrante2}`"
-                                                    target="_blank"
-                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                                                <button type="button"
+                                                    @click="verAnexoTablaSeguro(int.ciinfper_doc || int.ciinfper_est, int.anexo_integrante2, 'anexo2_' + int.id_deta_invi_proyect)"
+                                                    :disabled="botonCargando === 'anexo2_' + int.id_deta_invi_proyect"
+                                                    class="group relative flex items-center justify-center p-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                     title="Ver documento PDF">
-                                                    <svg width="18" height="18" fill="none" stroke="currentColor"
-                                                        stroke-width="2" viewBox="0 0 24 24">
-                                                        <path
-                                                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                    
+                                                    <!-- Spinner individual -->
+                                                    <svg v-if="botonCargando === 'anexo2_' + int.id_deta_invi_proyect" class="animate-spin h-[18px] w-[18px]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                    </svg>
+
+                                                    <!-- Ícono PDF -->
+                                                    <svg v-else width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                                         <path d="M9 15h6M9 11h6" />
                                                     </svg>
-                                                </a>
+                                                </button>
                                             </div>
                                             <span v-else class="text-[10px] text-gray-300 italic">Sin anexo</span>
                                         </td>
@@ -2953,6 +3096,144 @@
                                 </div>
                             </div>
                         </div>
+                         <!-- Separador visual -->
+                        <hr class="border-gray-200 dark:border-gray-700 my-8">
+
+                        <!-- Componente Resultados Verificables -->
+                        <div class="space-y-4">
+                            <label class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-200">
+                                <!-- Icono de Verificación en Azul -->
+                                <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                                </svg>
+                                Resultados Verificables CACES: <span class="text-rose-500">*</span>
+                            </label>
+                            
+                            <!-- Bloque informativo -->
+                            <div class="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100 dark:bg-blue-900/20 dark:border-blue-800/50 shadow-sm">
+                                <svg class="w-6 h-6 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                <p class="text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
+                                    <strong class="font-bold block mb-1 text-sm text-blue-900 dark:text-blue-200">Justificación del Resultado</strong>
+                                    Este campo define el nivel de concreción del proyecto según el modelo del CACES. De acuerdo a la <strong>Tabla 46</strong>[cite: 9], debe reportar el estado de los entregables del proyecto seleccionando valores estandarizados (ej. <em>"TOTALES", "PARCIALES" o "SIN RESULTADO"</em>)[cite: 9].
+                                </p>
+                            </div>
+                            
+                            <!-- Diseño en Tarjetas de Estado (Borde izquierdo) -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+                                <!-- Lista de Resultados -->
+                                <label 
+                                    v-for="res in resultVerifCatalogo" 
+                                    :key="res.id_result_verificables"
+                                    class="relative flex items-center p-3 rounded-lg border-y border-r border-l-4 cursor-pointer transition-all duration-200 group"
+                                    :class="editForm.result_verif === res.id_result_verificables 
+                                        ? 'bg-blue-50 border-y-blue-200 border-r-blue-200 border-l-blue-600 shadow-md dark:bg-blue-900/30 dark:border-y-blue-800 dark:border-r-blue-800 dark:border-l-blue-500' 
+                                        : 'bg-white border-y-slate-200 border-r-slate-200 border-l-slate-300 hover:border-l-blue-400 hover:bg-slate-50 dark:bg-slate-800 dark:border-y-slate-700 dark:border-r-slate-700 dark:border-l-slate-600 dark:hover:border-l-blue-500'">
+                                    
+                                    <div class="flex items-center gap-3 w-full">
+                                        <!-- Círculo Check -->
+                                        <div class="flex-shrink-0 w-4 h-4 rounded-full border flex items-center justify-center transition-colors"
+                                            :class="editForm.result_verif === res.id_result_verificables ? 'border-blue-600 bg-blue-600 dark:border-blue-500 dark:bg-blue-500' : 'border-slate-300 dark:border-slate-500'">
+                                            <svg class="w-3 h-3 text-white transition-opacity duration-200" 
+                                                :class="editForm.result_verif === res.id_result_verificables ? 'opacity-100' : 'opacity-0'" 
+                                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                                            </svg>
+                                        </div>
+                                        
+                                        <!-- Texto del Resultado -->
+                                        <span class="text-sm font-bold uppercase tracking-wide transition-colors"
+                                            :class="editForm.result_verif === res.id_result_verificables ? 'text-blue-900 dark:text-blue-100' : 'text-slate-600 dark:text-slate-300'">
+                                            {{ res.nombre }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Input real oculto -->
+                                    <input 
+                                        type="radio" 
+                                        name="resultado_verificable" 
+                                        :value="res.id_result_verificables" 
+                                        v-model="editForm.result_verif"
+                                        class="hidden">
+                                </label>
+                                
+                                <!-- Botón Añadir Nuevo -->
+                                <button 
+                                    type="button"
+                                    @click="abrirModalNuevoResult"
+                                    class="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-slate-300 bg-transparent text-slate-500 hover:text-blue-700 hover:border-blue-400 hover:bg-blue-50 dark:border-slate-600 dark:text-slate-400 dark:hover:text-blue-400 dark:hover:border-blue-500 dark:hover:bg-slate-800 transition-all font-semibold text-xs h-full min-h-[48px]">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                    Nuevo Resultado
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Modal Nuevo Resultado Verificable -->
+                        <div v-if="showResultModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm transition-opacity">
+                            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all border border-slate-200 dark:border-slate-700">
+                                
+                                <!-- Cabecera -->
+                                <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
+                                    <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                                        </svg>
+                                        Nuevo Resultado Verificable
+                                    </h3>
+                                    <button @click="showResultModal = false" class="text-slate-400 hover:text-rose-500 transition-colors rounded-lg p-1 hover:bg-rose-50 dark:hover:bg-rose-900/20">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                
+                                <!-- Cuerpo -->
+                                <div class="p-6 space-y-5">
+                                    <!-- Callout Informativo CACES -->
+                                    <div class="border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/20 p-4 rounded-r-lg">
+                                        <div class="flex items-start gap-3">
+                                            <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                            </svg>
+                                            <p class="text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
+                                                <strong class="font-bold block text-sm mb-1">Nomenclatura Oficial (Tabla 46)</strong>
+                                                Asegúrese de registrar únicamente los valores dictados por el CACES:<br>
+                                                • <em>TOTALES</em><br>
+                                                • <em>PARCIALES</em><br>
+                                                • <em>SIN RESULTADO</em><br>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Textarea Auto-ajustable -->
+                                    <div>
+                                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Valor del Resultado:</label>
+                                        <textarea 
+                                            v-model="nuevoResultTexto" 
+                                            placeholder="Ej. TOTALES..."
+                                            rows="1"
+                                            class="w-full p-3 text-sm uppercase rounded-xl border border-slate-300 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-slate-800 dark:border-slate-600 dark:text-white transition-all placeholder:normal-case resize-none overflow-hidden min-h-[46px] leading-relaxed"
+                                            @input="autoResizeResult"
+                                            @keydown.enter.prevent="guardarNuevoResult"
+                                            autofocus>
+                                        </textarea>
+                                    </div>
+                                    
+                                    <!-- Botones -->
+                                    <div class="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                                        <button @click="showResultModal = false" class="px-5 py-2.5 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600 dark:hover:bg-slate-700 transition-colors">
+                                            Cancelar
+                                        </button>
+                                        <button @click="guardarNuevoResult" class="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-md shadow-blue-200 dark:shadow-none transition-all active:scale-95">
+                                            Guardar Resultado
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                            </div>
+                        </div>
                     </div>
                     <div v-else-if="activeTab === 'personalproyect'" class="space-y-6 animate-fade-in-up">
                        <div class="mb-4 p-5 bg-green-50 dark:bg-gray-800/80 rounded-xl border-l-4 border-green-500 flex flex-col sm:flex-row gap-5 items-start sm:items-center shadow-sm">
@@ -4276,14 +4557,30 @@
                                 <p class="text-sm text-gray-600 dark:text-gray-400" v-else>Suba la evidencia del proyecto en pdf</p>
                             </div>
                         </div>
-                        <!-- VISUALIZADOR DEL PDF ACTUAL -->
-                        <div v-if="editForm.pdfurlarchivo && !archivopdfSeleccionado" class="mt-4">
-                            <label class="block text-xs font-bold mb-2 text-gray-700 dark:text-gray-300">Documento Actual Guardado:</label>
-                            <div class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50">
-                                <iframe :src="editForm.pdfurlarchivo" class="w-full h-full border-0"></iframe>
+                         <!-- VISUALIZADOR DEL PDF ACTUAL -->
+                        <div v-if="editForm.proyect_archivo && !archivopdfSeleccionado" class="mt-4">
+                            <label class="block text-xs font-bold mb-2 text-gray-700 dark:text-gray-300">
+                                Documento Actual Guardado:
+                            </label>
+                            
+                            <!-- Skeleton/Loader mientras se descarga de forma segura -->
+                            <div v-if="cargandoEvidencia" class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-100 flex items-center justify-center animate-pulse">
+                                <span class="text-sm text-gray-500">Cargando documento seguro...</span>
                             </div>
+
+                            <!-- Iframe con el Blob Seguro -->
+                            <div v-else-if="editForm.pdfBlobUrl" class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50">
+                                <iframe :src="editForm.pdfBlobUrl" class="w-full h-full border-0"></iframe>
+                            </div>
+
                             <div class="mt-2 text-right">
-                                <a :href="editForm.pdfurlarchivo" target="_blank" class="text-sm text-brand-600 hover:underline">Abrir en nueva pestaña</a>
+                                <!-- Botón para abrir en nueva pestaña usando el mismo Blob -->
+                                <button type="button" 
+                                        v-if="editForm.pdfBlobUrl"
+                                        @click="abrirBlobEnNuevaPestana(editForm.pdfBlobUrl)" 
+                                        class="text-sm text-brand-600 hover:underline bg-transparent border-0 cursor-pointer">
+                                    Abrir en nueva pestaña
+                                </button>
                             </div>
                         </div>
 
@@ -4953,6 +5250,7 @@ export default {
             },
             funciones: [],
             carreras: [],
+            cargandoPdf: false,
             cedulaBusqueda: '',
             nuevoIntegranteData: null,
             modoNuevo: false,
@@ -5006,6 +5304,9 @@ export default {
             empresasAgregadas2: [],
             asignaturasDisponibles: [],
             searchAsignatura: '',
+            resultVerifCatalogo: [],
+            showResultModal: false,
+            nuevoResultTexto: '',
             editForm: {
                 proyect_id: '',
                 proyect_cod: '',
@@ -5019,6 +5320,8 @@ export default {
                 ods: [],
                 facultades: [],
                 id_facultad_priori: '',
+                result_verif: null,
+                nuevos_resultverif: [],
                 carreras: [],
                 id_carr_priori: '',
                 dominios_humanisticos: [],
@@ -5082,6 +5385,7 @@ export default {
                 bibliografias: [],
                 proyect_archivo: null,
                 pdfurlarchivo: null,
+                pdfBlobUrl: null
             },
             anioSeleccionadoTab: 'Primer Año',
             showModalActividad: false,
@@ -5930,7 +6234,101 @@ export default {
             this.archivoBajaName = '';
             this.showModalBaja = true;
         },
+        async verAnexoSeguro(ci, filename) {
+            if (!ci || !filename) {
+                return mostraralertas2("Datos del documento incompletos.", "warning");
+            }
 
+            this.cargandoPdf = true;
+            try {
+            // Axios enviará automáticamente tu token JWT en las cabeceras
+                const response = await API.get(`${this.baseUrl}/ver-anexo-integrante/${ci}/${filename}`, {
+                responseType: 'blob'
+                });
+
+            // Creamos un Blob de tipo PDF y una URL temporal en el navegador del cliente
+                const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+                const blobUrl = window.URL.createObjectURL(fileBlob);
+
+            // Abrimos el PDF en una nueva pestaña
+                window.open(blobUrl, '_blank');
+
+                // Liberamos la memoria después de un minuto
+                setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+
+            } catch (error) {
+                console.error("Error al obtener el PDF:", error);
+                mostraralertas2("No tiene permisos o el archivo no se encuentra disponible.", "error");
+            } finally {
+                this.cargandoPdf = false;
+            }
+        },
+        async verAnexoTablaSeguro(ci, filename, botonId = null) {
+            if (!ci || !filename) {
+                return mostraralertas2("Datos del documento incompletos.", "warning");
+            }
+
+            if (botonId) {
+                this.botonCargando = botonId;
+            } else {
+                this.cargandoPdf = true;
+            }
+
+            try {
+                const response = await API.get(`${this.baseUrl}/ver-anexo-integrante/${ci}/${filename}`, {
+                responseType: 'blob'
+                });
+
+                const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+                const blobUrl = window.URL.createObjectURL(fileBlob);
+
+                window.open(blobUrl, '_blank');
+                setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+
+            } catch (error) {
+                console.error("Error al obtener el PDF:", error);
+                mostraralertas2("No tiene permisos o el archivo no se encuentra disponible.", "error");
+            } finally {
+                if (botonId) {
+                this.botonCargando = null;
+                } else {
+                this.cargandoPdf = false;
+                }
+            }
+        },
+        async verAnexoTablaBajasSeguro(ci, filename, botonId = null) {
+            if (!ci || !filename) {
+                return mostraralertas2("Datos del documento incompletos.", "warning");
+            }
+
+            if (botonId) {
+                this.botonCargando = botonId;
+            } else {
+                this.cargandoPdf = true;
+            }
+
+            try {
+                const response = await API.get(`${this.baseUrl}/ver-anexo-bajas-integrante/${ci}/${filename}`, {
+                responseType: 'blob'
+                });
+
+                const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+                const blobUrl = window.URL.createObjectURL(fileBlob);
+
+                window.open(blobUrl, '_blank');
+                setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+
+            } catch (error) {
+                console.error("Error al obtener el PDF:", error);
+                mostraralertas2("No tiene permisos o el archivo no se encuentra disponible.", "error");
+            } finally {
+                if (botonId) {
+                this.botonCargando = null;
+                } else {
+                this.cargandoPdf = false;
+                }
+            }
+        },
         async guardarCambios() {
             // 1. Validaciones Previas
             if (!this.formInt.id_funcion || !this.formInt.idCarr) {
@@ -5966,7 +6364,11 @@ export default {
             try {
                 this.enviando = true;
                 let anexoData = null;
-                const ciABuscar = this.modoNuevo ? this.nuevoIntegranteData.cedula : (this.formInt.reemplazado == 1 ? this.nuevoIntegranteData.cedula : (this.integranteEdit.ciinfper_doc || this.integranteEdit.ciinfper_est));
+                const ciABuscar = this.modoNuevo 
+                ? this.nuevoIntegranteData?.cedula 
+                : (this.formInt.reemplazado == 1 
+                    ? this.nuevoIntegranteData?.cedula 
+                    : (this.integranteEdit?.cedula || this.integranteEdit?.ciinfper_doc || this.integranteEdit?.ciinfper_est));
 
                 // 3. Subir archivo si hay uno nuevo seleccionado
                 if (this.archivoSeleccionado) {
@@ -6437,6 +6839,62 @@ export default {
                 minimumFractionDigits: 2
             }).format(valor);
         },
+         abrirModalNuevoResult() {
+            this.nuevoResultTexto = '';
+            this.showResultModal = true;
+            
+            // Reiniciar altura del textarea visualmente si ya existe
+            this.$nextTick(() => {
+                const textarea = this.$el.querySelector('textarea[placeholder*="TOTALES"]');
+                if (textarea) {
+                    textarea.style.height = 'auto';
+                }
+            });
+        },
+        autoResizeResult(event) {
+            const textarea = event.target;
+            textarea.style.height = 'auto'; 
+            textarea.style.height = textarea.scrollHeight + 'px';
+        },
+        guardarNuevoResult() {
+            // Convertimos a mayúsculas para igualar la Tabla 46
+            const texto = this.nuevoResultTexto.trim().toUpperCase();
+            
+            if (!texto) {
+                mostraralertas2('Debe ingresar un valor para el resultado verificable.', 'error');
+                return;
+            }
+
+            // 1. Validar duplicados visuales en el Front-end
+            const existe = this.resultVerifCatalogo.find(
+                r => r.nombre.toLowerCase() === texto.toLowerCase()
+            );
+
+            if (existe) {
+                mostraralertas2(`El resultado "${existe.nombre}" ya está en la lista.`, 'warning');
+                this.editForm.result_verif = existe.id_result_verificables;
+                this.showResultModal = false;
+                return;
+            }
+            
+            // 2. ID temporal con el texto (para que el backend lo cree si recibe texto)
+            const idTemporal = texto; 
+            
+            // 3. Añadir a la lista visual
+            this.resultVerifCatalogo.push({
+                id_result_verificables: idTemporal,
+                nombre: texto
+            });
+
+            // 4. Agregar al arreglo "nuevos_resultverif" para el Request
+            this.editForm.nuevos_resultverif.push(texto);
+
+            // 5. Seleccionarlo automáticamente en el form principal
+            this.editForm.result_verif = idTemporal;
+            this.showResultModal = false;
+            
+            mostraralertas2('Resultado agregado. Guarde los cambios del proyecto para confirmar.', 'success');
+        },
         validarFechas() {
             // 1. Validar que el inicio no sea menor a la presentación
             if (this.editForm.proyect_fecha_pres && this.editForm.fechainicio) {
@@ -6504,6 +6962,7 @@ export default {
                 this.facultadesCatalogo = data.facultades_catalogo || [];
                 this.dominiosCatalogo = data.dominios_catalogo || [];
                 this.convocatoriasCatalogo = data.convocatorias_catalogo || [];
+                this.resultVerifCatalogo = data.resultVerifCatalogo || [];
                 this.lineasCatalogo = data.lineas_catalogo || [];
                 this.sublineasCatalogo = data.sublineas_catalogo || [];
                 this.unescoCatalogo = data.unesco_catalogo || [];
@@ -6629,6 +7088,8 @@ export default {
                     id_carr_priori: data.id_carr_priori || '',
                     //Dominios académicos
                     dominios_humanisticos: data.dominios_seleccionados || [],
+                    result_verif: data.id_result_verificables_seleccionado || null,
+                    nuevos_resultverif: [],
                     //No. Convocatoria
                     id_convocatoria: data.proyecto.id_convocatoria || '',
                     sublineas_investigacion: [],
@@ -6701,6 +7162,7 @@ export default {
                 }
                 this.calcularTotalDocentes();
                 this.calcularTotalEstudiantes();
+                this.cargarEvidenciaProyectoSegura();
             } catch (error) {
                 mostraralertas2('Error al cargar datos del proyecto', 'error');
                 console.error(error);
@@ -7503,6 +7965,10 @@ export default {
                 mostraralertas2('Debe seleccionar al menos un dominio humanístico.', 'error');
                 return;
             }
+             if (!this.editForm.result_verif) {
+                mostraralertas2('Debe seleccionar el resultado de verificación CACES obligatoriamente.', 'error');
+                return;
+            }
             if (!this.editForm.id_convocatoria) {
                 mostraralertas2('Debe seleccionar una convocatoria obligatoriamente.', 'error');
                 return;
@@ -7682,6 +8148,29 @@ export default {
         actualizar() {
             // Simplemente recarga la página actual de datos
             this.GetData(this.currentPage, this.searchQuery);
+        },
+        async cargarEvidenciaProyectoSegura() {
+            if (!this.editForm.proyect_cod || !this.editForm.proyect_archivo) return;
+            
+            this.cargandoEvidencia = true;
+            try {
+                const response = await API.get(`${this.baseUrl}/ver-evidencia-proyecto/${this.editForm.proyect_cod}/${this.editForm.proyect_archivo}`, {
+                    responseType: 'blob'
+                });
+                
+                const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+                this.editForm.pdfBlobUrl = window.URL.createObjectURL(fileBlob);
+            } catch (error) {
+                console.error("Error al obtener la evidencia del proyecto:", error);
+            } finally {
+                this.cargandoEvidencia = false;
+            }
+        },
+        
+        abrirBlobEnNuevaPestana(blobUrl) {
+            if (blobUrl) {
+                window.open(blobUrl, '_blank');
+            }
         },
         async generarPDFCronograma(id) {
             this.isGeneratingPDF = true;
@@ -7894,7 +8383,7 @@ export default {
                 const resResponsables = await this.ObteneRespVin(facultad_id);
                 const resDirectores = await this.ObteneDirVin(proyect_id);
 
-                añosPresentes.forEach((anioTexto, indexAnio) => {
+                añosPresentes.forEach(async(anioTexto, indexAnio) => {
                     // Filtrar actividades de este año
                     const actividadesAnio = this.editForm.actividades.filter(a => a.detalle_anio === anioTexto);
                     const directorProy = (resDir.data?.data && resDir.data.data.length > 0) ? resDir.data.data[0].nombre_con_titulo : '';
@@ -7902,8 +8391,12 @@ export default {
                     primeraPagina = false;
                     
                     // Cargar Logos (Asegúrate de que las rutas relativas sean alcanzables desde tu vista)
-                    doc.addImage('/images.png', 'PNG', 15, 10, 22, 22);
-                    doc.addImage('/logovincusinfondo.png', 'PNG', 45, 10, 22, 22);
+                    const imagenurl = require('@/assets/imagespdf/images.png');
+                    const logovinurl = require('@/assets/imagespdf/logovincusinfondo.png');
+                    const imagen = await this.toDataURL(imagenurl);
+                    const logovin = await this.toDataURL(logovinurl);
+                    doc.addImage(imagen, 'PNG', 15, 10, 22, 22);
+                    doc.addImage(logovin, 'PNG', 45, 10, 22, 22);
 
                     doc.setFontSize(12);
                     doc.setFont("helvetica", "bold");
@@ -8230,8 +8723,13 @@ export default {
                 } catch (e) { console.warn("No se pudo obtener director", e); }
 
                 // 3. Encabezados y Logos
-                doc.addImage('/ecuador.png', 'PNG', 15, 10, 22, 22); 
-                doc.addImage('/images.png', 'PNG', pageWidth - 37, 10, 22, 22);
+                const ecuurl = require('@/assets/imagespdf/ecuador.png');
+                const imgsrl = require('@/assets/imagespdf/images.png');
+                const headerImg = await this.toDataURL(ecuurl);
+                const footerImg = await this.toDataURL(imgsrl);
+                // 3. Encabezados y Logos
+                doc.addImage(headerImg, 'PNG', 15, 10, 22, 22); 
+                doc.addImage(footerImg, 'PNG', pageWidth - 37, 10, 22, 22);
 
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(10);
@@ -8441,7 +8939,8 @@ export default {
                 const pageWidth = doc.internal.pageSize.getWidth();
                 const pageHeight = doc.internal.pageSize.getHeight();
 
-                const rutaImagenFondo = '/fondo2.png'; 
+                const rutaImagenFondoURL = require('@/assets/imagespdf/fondo2.png');
+                const rutaImagenFondo = await this.toDataURL(rutaImagenFondoURL); 
 
                 // SEPARAR EL DIBUJO: Solo el banner en hojas nuevas para evitar que se pise con los textos
                 const dibujarFondoBanner = () => {
@@ -8748,6 +9247,25 @@ export default {
                 this.botonCargando = null;
             }
         },
+        toDataURL(url) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = 'Anonymous';
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    const dataURL = canvas.toDataURL('image/jpeg');
+                    resolve(dataURL);
+                };
+                img.onerror = () => {
+                    reject(new Error('Error al cargar la imagen.'));
+                };
+                img.src = url;
+            });
+        },
         async PDFProyect(id) {
             this.botonCargando = 'pdf_completo_' + id;
             try {
@@ -8769,7 +9287,8 @@ export default {
                 // ==============================================================
                 // FASE 1: CREACIÓN DE LA PORTADA (PRIMERA HOJA)
                 // ==============================================================
-                const rutaPortada = '/fondoproy.png'; // <-- Nombre de tu imagen de portada en la carpeta public
+                const rutaPortadaURL = require('@/assets/imagespdf/fondoproy.png');// <-- Nombre de tu imagen de portada en la carpeta public
+                const rutaPortada = await this.toDataURL(rutaPortadaURL); // <-- Nombre de tu imagen de portada en la carpeta public
                 
                 // Dibujar el fondo de la portada
                 doc.addImage(rutaPortada, 'PNG', 0, 0, pageWidth, pageHeight);
@@ -8822,7 +9341,8 @@ export default {
                 // ==============================================================
                 // FASE 2: HOJAS SIGUIENTES Y CONTENIDO (FONDO NORMAL)
                 // ==============================================================
-                const rutaImagenFondo = '/fondo.png'; 
+                const rutaImagenFondoURL = require('@/assets/imagespdf/fondo.png');
+                const rutaImagenFondo = await this.toDataURL(rutaImagenFondoURL); 
 
                 const dibujarFondoBanner = () => {
                     doc.addImage(rutaImagenFondo, 'PNG', 0, 0, pageWidth, pageHeight);
@@ -10798,7 +11318,8 @@ export default {
                 const doc = new jsPDF('p', 'mm', 'a4');
                 const pageWidth = doc.internal.pageSize.getWidth();
                 const pageHeight = doc.internal.pageSize.getHeight();
-                const rutaImagenFondo = '/fondo2.png';
+                const rutaImagenFondoURL = require('@/assets/imagespdf/fondo2.png');
+                const rutaImagenFondo = await this.toDataURL(rutaImagenFondoURL);
 
                 const dibujarFondoBanner = () => {
                     doc.addImage(rutaImagenFondo, 'PNG', 0, 0, pageWidth, pageHeight);
@@ -11040,7 +11561,8 @@ export default {
                 const doc = new jsPDF('p', 'mm', 'a4');
                 const pageWidth = doc.internal.pageSize.getWidth();
                 const pageHeight = doc.internal.pageSize.getHeight();
-                const rutaImagenFondo = '/fondo2.png'; 
+                const rutaImagenFondoURL = require('@/assets/imagespdf/fondo2.png');
+                const rutaImagenFondo = await this.toDataURL(rutaImagenFondoURL); 
 
                 const dibujarFondoBanner = () => {
                     doc.addImage(rutaImagenFondo, 'PNG', 0, 0, pageWidth, pageHeight);
