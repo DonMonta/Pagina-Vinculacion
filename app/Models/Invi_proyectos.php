@@ -164,4 +164,14 @@ class Invi_proyectos extends Model
     {
         return $this->hasMany(Invi_informes::class, 'proyecto_id');
     }
+    //PROGRAMA
+    public function invi_detalle_programa()
+    {
+        return $this->hasMany(Invi_detalle_programa::class, 'proyect_id', 'proyect_id');
+    }
+    //RESULTADOS_VERIFICABLES
+    public function invi_detalle_result_verifi()
+    {
+        return $this->hasMany(Invi_detalle_result_verifi::class, 'proyect_id', 'proyect_id');
+    }
 }

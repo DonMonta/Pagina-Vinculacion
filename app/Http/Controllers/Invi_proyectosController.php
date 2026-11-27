@@ -43,6 +43,7 @@ use App\Models\Invi_metas;
 use App\Models\Invi_supuestos;
 use App\Models\Invi_medios_verificacion;
 use App\Models\Invi_prod_verificables;
+use App\Models\Invi_result_verificables;
 use App\Models\Praempresa;
 use App\Models\Invi_detalle_inst_proy;
 use App\Models\Invi_detalle_presu_proy;
@@ -66,6 +67,7 @@ use App\Models\Invi_difusion;
 use App\Models\Invi_bibliografias;
 use App\Models\Invi_compromiso;
 use App\Models\Obj_pol_plandne;
+use App\Models\Invi_detalle_result_verifi;
 use App\Models\Asignaturas;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +77,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Response;
 
 class Invi_proyectosController extends Controller
 {
@@ -210,6 +213,7 @@ class Invi_proyectosController extends Controller
             'invi_detalle_cobe.provincias',
             'invi_detalle_cobe.cantones',
             'invi_detalle_cobe.parroquias',
+            'invi_detalle_result_verifi',
             'invi_obj_proyectos.invi_indicadores',
             'invi_obj_proyectos.invi_metas',
             'invi_obj_proyectos.invi_supuestos',
@@ -663,6 +667,9 @@ class Invi_proyectosController extends Controller
         $unescoData = collect($unescoCatalogo)->whereIn('sau_id', $unescoSeleccionadas)->values();
         $tipoproyectoData = Invi_tip_proyect::where('id_tip_invi_proy', $proyecto->id_tip_invi_proy)->get();
         $asignaturasData = Asignaturas::whereIn('IdAsig', $asignaturasSeleccionadas)->get();
+         $resultVerifCatalogo = Invi_result_verificables::where('estado', 1)->get();
+        $resultVerifSeleccionado = $proyecto->invi_detalle_result_verifi->first();
+        $id_result_verificables_seleccionado = $resultVerifSeleccionado ? $resultVerifSeleccionado->id_result_verificables : null;
 
         return response()->json([
             'proyecto' => $proyecto,
@@ -692,7 +699,8 @@ class Invi_proyectosController extends Controller
             'provincias_catalogo' => $provinciasCatalogo,
             'cantones_catalogo' => $cantonesCatalogo,
             'parroquias_catalogo' => $parroquiasCatalogo,
-
+            'resultVerifCatalogo' => $resultVerifCatalogo,
+            'id_result_verificables_seleccionado' => $id_result_verificables_seleccionado,
             // NUEVO: Devolvemos la estructura plana
             'cobertura_guardada' => [
                 'id_zona_plan' => $id_zona_plan_guardada,
@@ -1028,6 +1036,48 @@ class Invi_proyectosController extends Controller
                         'id_dom_hum' => $id_dom
                     ]);
                 }
+            }
+            if ($request->has('nuevos_resultverif') && is_array($request->nuevos_resultverif)) {
+                foreach ($request->nuevos_resultverif as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeRF = Invi_result_verificables::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeRF) {
+                        Invi_result_verificables::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            Invi_detalle_result_verifi::where('proyect_id', $id)->delete();
+
+            if ($request->filled('result_verif')) {
+                $inputResultVer = $request->result_verif;
+                $id_result_verificables = null;
+
+                if (is_numeric($inputResultVer)) {
+                    $id_result_verificables = $inputResultVer;
+                } else {
+                    $nombreLimpio = trim($inputResultVer);
+                    // Buscar si existe (ignorando mayúsculas/minúsculas)
+                    $resultverifExistente = Invi_result_verificables::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+
+                    if ($resultverifExistente) {
+                        $id_result_verificables = $resultverifExistente->id_result_verificables;
+                    } else {
+                        $nuevoRF = Invi_result_verificables::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                        $id_result_verificables = $nuevoRF->id_result_verificables;
+                    }
+                }
+
+                Invi_detalle_result_verifi::create([
+                    'proyect_id' => $id,
+                    'id_result_verificables' => $id_result_verificables
+                ]);
             }
             Invi_detalle_lin_inves::where('proyect_id', $id)->delete();
 
@@ -1691,7 +1741,7 @@ class Invi_proyectosController extends Controller
                     }
                 }
 
-                $integranteAfectado = Invi_deta_inte::create([
+                Invi_deta_inte::create([
                     'proyect_id' => $proyect_id,
                     'ciinfper_doc' => $form['tipo_nuevo'] == 'doc' ? $form['cedula_nueva'] : null,
                     'ciinfper_est' => $form['tipo_nuevo'] == 'est' ? $form['cedula_nueva'] : null,
@@ -1702,6 +1752,14 @@ class Invi_proyectosController extends Controller
                     'anexo_integrante2' => $form['anexo_integrante2'],
                     'estado' => 1,
                 ]);
+                // 2. RECUPERAMOS el integrante recién creado para asegurar que tenemos su Primary Key real
+                $integranteAfectado = Invi_deta_inte::where('proyect_id', $proyect_id)
+                    ->where(function ($q) use ($form) {
+                        $q->where('ciinfper_doc', $form['cedula_nueva'])
+                          ->orWhere('ciinfper_est', $form['cedula_nueva']);
+                    })
+                    ->orderBy('id_deta_invi_proyect', 'desc')
+                    ->first();
                 $accionBitacora = 'REGISTRO DE NUEVO INTEGRANTE';
                 $obsBitacora = "Se agregó a la cédula {$form['cedula_nueva']} al proyecto: {$codigoProyect} con función {$nombreUpper}";
             } else {
@@ -3261,6 +3319,44 @@ class Invi_proyectosController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+    public function verAnexoIntegrante($ci, $filename)
+    {
+        // 1. Sanitización estricta contra ataques Path Traversal (ej. ../../.env)
+        $ciSeguro = basename($ci);
+        $archivoSeguro = basename($filename);
+
+        // 2. Construir la ruta física en el servidor
+        $path = public_path("Documentos/Vinculación/AnexoIntegrante/{$ciSeguro}/{$archivoSeguro}");
+
+        if (!File::exists($path)) {
+            return response()->json(['message' => 'El documento solicitado no existe.'], 404);
+        }
+
+        // 3. Devolver el archivo con cabeceras seguras para visualizarlo en el navegador
+        return Response::file($path, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"'
+        ]);
+    }
+    public function verAnexoBajasIntegrante($ci, $filename)
+    {
+        // 1. Sanitización estricta contra ataques Path Traversal (ej. ../../.env)
+        $ciSeguro = basename($ci);
+        $archivoSeguro = basename($filename);
+
+        // 2. Construir la ruta física en el servidor
+        $path = public_path("Documentos/Vinculación/Bajas_Docentes/Anexo/{$ciSeguro}/{$archivoSeguro}");
+
+        if (!File::exists($path)) {
+            return response()->json(['message' => 'El documento solicitado no existe.'], 404);
+        }
+
+        // 3. Devolver el archivo con cabeceras seguras para visualizarlo en el navegador
+        return Response::file($path, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"'
+        ]);
     }
     public function verEvidenciaProyecto($codigoProyecto, $filename)
     {

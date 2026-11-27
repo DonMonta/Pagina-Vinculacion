@@ -217,6 +217,8 @@ class Invi_convocatoriaController extends Controller
                 $res->elaboracion = $request->elaboracion;
                 $res->revision = $request->revision;
                 $res->aprobacion = $request->aprobacion;
+                $res->fecha_aprobacion = $request->fecha_aprobacion;
+                $res->tipo_sesion = $request->tipo_sesion;
                 $res->fecha_inicio = $request->fecha_inicio;
                 $res->fecha_fin = $request->fecha_fin;
                 $res->num_resolucion = $request->num_resolucion;
