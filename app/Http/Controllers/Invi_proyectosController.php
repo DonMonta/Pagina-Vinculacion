@@ -10,6 +10,12 @@ use App\Models\Invi_deta_inte;
 use App\Models\Invi_funcion;
 use App\Models\Invi_proyectos;
 use App\Models\Objetivos_pei;
+use App\Models\Invi_detalle_alcance_territorial;
+use App\Models\Invi_alcance_territorial;
+use App\Models\Invi_fuente_finan;
+use App\Models\Invi_param_cumpl;
+use App\Models\Invi_detalle_fuente_finan;
+use App\Models\Invi_detalle_param_cumpl;
 use App\Models\Pei;
 use App\Models\Subsistemas_pei;
 use App\Models\Invi_detalle_obj_pei;
@@ -30,6 +36,8 @@ use App\Models\Invi_sub_linea_inves;
 use App\Models\Invi_detalle_lin_inves;
 use App\Models\SubareaUnesco;
 use App\Models\Invi_detalle_area_unesco;
+use App\Models\Campo_detallado_unesco;
+use App\Models\Invi_detalle_campo_unesco;
 use App\Models\Invi_tip_proyect;
 use App\Models\Zona_planificacion;
 use App\Models\Detalle_zona_planificacion;
@@ -66,6 +74,8 @@ use App\Models\Invi_det_difusion;
 use App\Models\Invi_difusion;
 use App\Models\Invi_bibliografias;
 use App\Models\Invi_compromiso;
+use App\Models\Invi_programa;
+use App\Models\Invi_detalle_programa;
 use App\Models\Obj_pol_plandne;
 use App\Models\Invi_detalle_result_verifi;
 use App\Models\Asignaturas;
@@ -89,21 +99,48 @@ class Invi_proyectosController extends Controller
         try { // 1. Obtener parámetros de búsqueda y paginación
             $searchQuery = $request->input('search_query');
             $idConvocatoria = $request->input('id_convocatoria');
-            $query = Invi_proyectos::select(
-                'invi_proyectos.*'
-            )->where('proyect_tipo', '=', 'VINCULACIÓN');
+
+            $query = Invi_proyectos::select('invi_proyectos.*')
+                ->where('proyect_tipo', '=', 'VINCULACIÓN');
+
             if (! empty($searchQuery)) {
-                $query->where(function ($q) use ($searchQuery) {
-                    $q->where('invi_proyectos.proyect_cod', 'LIKE', "%{$searchQuery}%");
-                });
+                $query->where('invi_proyectos.proyect_cod', 'LIKE', "%{$searchQuery}%");
             }
+
             if (! empty($idConvocatoria)) {
                 $query->where('invi_proyectos.id_convocatoria', '=', $idConvocatoria);
             }
+
+            // 2. Cálculo de variables CACES - Indicador 17 (TRV)
+            // PRV: Proyectos de vinculación con resultados verificables (Totales o Parciales)
+            $prv = (clone $query)->whereHas('invi_detalle_result_verifi', function ($qDetalle) {
+                $qDetalle->whereHas('invi_result_verificables', function ($qRes) {
+                    $qRes->whereRaw('UPPER(TRIM(nombre)) IN (?, ?)', ['TOTALES', 'PARCIALES']);
+                });
+            })->count();
+            $facultad = ['1', '2', '3', '4', '5', '11'];
+            // Carreras vigentes (StatusCarr = 1, excluyendo TIC)
+            $carrerasVigentes = Carreras::where('StatusCarr', 1)
+                ->whereNotNull('codihicenter')
+                ->where('NombCarr', 'NOT LIKE', '%TRABAJO DE INTEGRACIÓN CURRICULAR%')
+                ->count();
+
+            // Programas vigentes (estado_programa = 1)
+            $programasVigentes = Invi_programa::where('estado_programa', 1)->count();
+
+            // CPV: Total carreras + programas vigentes
+            $cpv = $carrerasVigentes + $programasVigentes;
+
+            $stats = [
+                'PRV' => $prv,
+                'carreras' => $carrerasVigentes,
+                'programas' => $programasVigentes,
+                'CPV' => $cpv,
+            ];
+
             if ($request->has('all') && $request->all === 'true') {
                 $data = $query->get();
 
-                // Convertir los datos a UTF-8 válido
                 $data->transform(function ($item) {
                     $attributes = $item->getAttributes();
                     foreach ($attributes as $key => $value) {
@@ -111,11 +148,13 @@ class Invi_proyectosController extends Controller
                             $attributes[$key] = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
                         }
                     }
-
                     return $attributes;
                 });
 
-                return response()->json(['data' => $data]);
+                return response()->json([
+                    'data' => $data,
+                    'stats' => $stats,
+                ]);
             }
 
             // Paginación por defecto
@@ -123,6 +162,7 @@ class Invi_proyectosController extends Controller
             if ($data->isEmpty()) {
                 return response()->json([
                     'data' => [],
+                    'stats' => $stats,
                     'message' => 'No se encontraron datos',
                 ], 200);
             }
@@ -134,19 +174,18 @@ class Invi_proyectosController extends Controller
                         $attributes[$key] = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
                     }
                 }
-
                 return $attributes;
             });
 
             return response()->json([
                 'data' => $data->items(),
+                'stats' => $stats,
                 'pagination' => [
                     'current_page' => $data->currentPage(),
                     'per_page' => $data->perPage(),
                     'total' => $data->total(),
                     'last_page' => $data->lastPage(),
                 ],
-
             ], 200);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Error al procesar los datos: ' . $e->getMessage()], 500);
@@ -203,6 +242,7 @@ class Invi_proyectosController extends Controller
     {
         $proyecto = Invi_proyectos::with(
             'invi_detalle_obj_pro_pei',
+            'invi_detalle_programa',
             'invi_detalle_obj_pol_proyect',
             'invi_detalle_ods_proyect',
             'invi_detalle_fac_proy',
@@ -210,9 +250,11 @@ class Invi_proyectosController extends Controller
             'invi_detalle_dom_hum',
             'invi_detalle_lin_inves',
             'invi_detalle_area_unesco',
+            'invi_detalle_campo_unesco.campo_detallado',
             'invi_detalle_cobe.provincias',
             'invi_detalle_cobe.cantones',
             'invi_detalle_cobe.parroquias',
+            'invi_detalle_alcance_territorial',
             'invi_detalle_result_verifi',
             'invi_obj_proyectos.invi_indicadores',
             'invi_obj_proyectos.invi_metas',
@@ -349,7 +391,10 @@ class Invi_proyectosController extends Controller
         // NUEVO: Extraer catálogo total de dominios humanísticos y los seleccionados por el proyecto
         $dominiosCatalogo = Invi_dom_huma::all();
         $dominiosSeleccionados = $proyecto->invi_detalle_dom_hum->pluck('id_dom_hum')->toArray();
-        $convocatoriasCatalogo = Invi_convocatoria::where('estado', 1)->where('tipo_convocatoria', 'VINCULACIÓN')->get();
+        $convocatoriasCatalogo = Invi_convocatoria::where('tipo_convocatoria', 'VINCULACIÓN')->get();
+        $programasCatalogo = Invi_programa::all();
+        $programaSeleccionado = $proyecto->invi_detalle_programa->first();
+        $id_programa_seleccionado = $programaSeleccionado ? $programaSeleccionado->id_programa : null;
         $lineasCatalogo = Invi_linea_investigacion::where('estado_lin_investiga', 1)->get();
         $sublineasCatalogo = Invi_sub_linea_inves::all();
         // NUEVO: Sublíneas que el proyecto ya tiene guardadas
@@ -383,6 +428,42 @@ class Invi_proyectosController extends Controller
 
         // NUEVO: Extraer los ids que el proyecto ya tiene guardados en `invi_detalle_area_unesco`
         $unescoSeleccionadas = $proyecto->invi_detalle_area_unesco->pluck('id_subarea_unesco')->toArray();
+        // 1. Obtener todos los campos activos de la nueva tabla
+        $camposRaw = Campo_detallado_unesco::where('activo', 1)->get();
+
+        // 2. Agrupar la data jerárquicamente para la visualización del frontend
+        $catalogoAgrupado = [];
+        $gruposAmplios = $camposRaw->groupBy('codigo_amplio');
+
+        foreach ($gruposAmplios as $codAmplio => $itemsAmplio) {
+            $gruposEspecificos = $itemsAmplio->groupBy('codigo_especifico');
+            $especificosArray = [];
+
+            foreach ($gruposEspecificos as $codEsp => $itemsEsp) {
+                // Mapear solo los campos detallados (nivel más bajo)
+                $detalladosArray = $itemsEsp->map(function ($item) {
+                    return [
+                        'id' => $item->id,
+                        'codigo' => $item->codigo,
+                        'campo_detallado' => $item->campo_detallado,
+                        'nivel' => $item->nivel
+                    ];
+                })->values()->toArray();
+                $especificosArray[] = [
+                    'codigo_especifico' => $codEsp,
+                    'campo_especifico' => $itemsEsp->first()->campo_especifico,
+                    'detallados' => $detalladosArray
+                ];
+            }
+
+            $catalogoAgrupado[] = [
+                'codigo_amplio' => $codAmplio,
+                'campo_amplio' => $itemsAmplio->first()->campo_amplio,
+                'especificos' => $especificosArray
+            ];
+        }
+        // 3. Obtener los IDs guardados (seleccionados) en el proyecto actual
+        $camposSeleccionados = $proyecto->invi_detalle_campo_unesco->pluck('id_campo_unesco')->toArray();
         $tip_proyectCatalogo = Invi_tip_proyect::where('tipo', 'VINCULACIÓN')->get();
         $zonasCatalogo = Zona_planificacion::all();
         $detallesZonasCatalogo = Detalle_zona_planificacion::all();
@@ -665,11 +746,22 @@ class Invi_proyectosController extends Controller
         
         // Para Unesco filtramos la collection que ya creaste previamente:
         $unescoData = collect($unescoCatalogo)->whereIn('sau_id', $unescoSeleccionadas)->values();
+        // 4. Data plana seleccionada para pintar checks
+        $camposDataSeleccionada = $camposRaw->whereIn('id', $camposSeleccionados)->values();
         $tipoproyectoData = Invi_tip_proyect::where('id_tip_invi_proy', $proyecto->id_tip_invi_proy)->get();
         $asignaturasData = Asignaturas::whereIn('IdAsig', $asignaturasSeleccionadas)->get();
-         $resultVerifCatalogo = Invi_result_verificables::where('estado', 1)->get();
+        $resultVerifCatalogo = Invi_result_verificables::where('estado', 1)->get();
         $resultVerifSeleccionado = $proyecto->invi_detalle_result_verifi->first();
         $id_result_verificables_seleccionado = $resultVerifSeleccionado ? $resultVerifSeleccionado->id_result_verificables : null;
+        $alcancesCatalogo = Invi_alcance_territorial::where('estado', 1)->get();
+        $alcanceSeleccionado = $proyecto->invi_detalle_alcance_territorial->first();
+        $alcance_id_seleccionado = $alcanceSeleccionado ? $alcanceSeleccionado->alcance_id : null;
+        $fuentefinaCatalogo = Invi_fuente_finan::where('estado', 1)->get();
+        $fuentefinaSeleccionado = $proyecto->invi_detalle_fuente_finan->first();
+        $id_fuente_finan_seleccionado = $fuentefinaSeleccionado ? $fuentefinaSeleccionado->id_fuente_finan : null;
+        $paramsCatalogo = Invi_param_cumpl::where('estado', 1)->get();
+        $paramsCumpSeleccionado = $proyecto->invi_detalle_param_cumpl->first();
+        $id_param_cumpl_seleccionado = $paramsCumpSeleccionado ? $paramsCumpSeleccionado->id_param_cumpl : null;
 
         return response()->json([
             'proyecto' => $proyecto,
@@ -686,6 +778,8 @@ class Invi_proyectosController extends Controller
             'carreras_seleccionadas' => $carrerasSeleccionadas,
             'id_carr_priori' => $carreraPrioritaria,
             'dominios_catalogo' => $dominiosCatalogo,
+            'programas_catalogo' => $programasCatalogo,
+            'id_programa_seleccionado' => $id_programa_seleccionado,
             'dominios_seleccionados' => $dominiosSeleccionados,
             'convocatorias_catalogo' => $convocatoriasCatalogo,
             'lineas_catalogo' => $lineasCatalogo,
@@ -693,12 +787,24 @@ class Invi_proyectosController extends Controller
             'sublineas_seleccionadas' => $sublineasSeleccionadas,
             'unesco_catalogo' => $unescoCatalogo,
             'unesco_seleccionadas' => $unescoSeleccionadas,
+            // El catálogo anidado para construir la tabla (UI)
+            'campo_det_unesco_catalogo_agrupado' => $catalogoAgrupado,
+            // Array simple de IDs para marcar los checkboxes
+            'campo_det_unesco_seleccionadas' => $camposSeleccionados,
+            // Detalles de lo que ya guardó
+            'campo_det_unesco_data' => $camposDataSeleccionada,
             'tip_proyect_catalogo' => $tip_proyectCatalogo,
             'zonas_catalogo' => $zonasCatalogo,
             'detalles_zonas_catalogo' => $detallesZonasCatalogo,
             'provincias_catalogo' => $provinciasCatalogo,
             'cantones_catalogo' => $cantonesCatalogo,
             'parroquias_catalogo' => $parroquiasCatalogo,
+            'alcances_catalogo' => $alcancesCatalogo,
+            'alcance_id_seleccionado' => $alcance_id_seleccionado,
+            'fuente_finan_catalogo' => $fuentefinaCatalogo,
+            'id_fuente_finan_seleccionado' => $id_fuente_finan_seleccionado,
+            'paramsCatalogo' => $paramsCatalogo,
+            'id_param_cumpl_seleccionado' => $id_param_cumpl_seleccionado,
             'resultVerifCatalogo' => $resultVerifCatalogo,
             'id_result_verificables_seleccionado' => $id_result_verificables_seleccionado,
             // NUEVO: Devolvemos la estructura plana
@@ -749,6 +855,539 @@ class Invi_proyectosController extends Controller
     public function store(Request $request)
     {
        
+    }
+     public function exportarParticipantesCACES(Request $request, $id)
+    {
+        try {
+            // Recibimos las opciones seleccionadas por el usuario
+            $tipoNombre = $request->query('tipo_nombre', 'nombre');
+            $tipoGrupo = $request->query('tipo_grupo', 'nombre');
+
+            $proyecto = Invi_proyectos::with(['invi_detalle_integrante' => function ($query) {
+                $query->where('estado', 1);
+            }, 'invi_detalle_integrante.grupo_investigacion'])->findOrFail($id);
+
+            $nombreProyecto = $tipoNombre === 'titulo' ? $proyecto->proyect_titulo : $proyecto->proyect_nombre;
+
+            $fileName = 'Matriz_CACES_' . ($proyecto->proyect_cod ?? 'S_N') . '.csv';
+
+            $headers = [
+                "Content-type"        => "text/csv; charset=UTF-8",
+                "Content-Disposition" => "attachment; filename={$fileName}",
+                "Pragma"              => "no-cache",
+                "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
+                "Expires"             => "0"
+            ];
+
+            $columns = [
+                'CODIGO_IES',
+                'CODIGO',
+                'NOMBRE',
+                'TIPO_PROYECTO',
+                'TIPO_PARTICIPANTE',
+                'IDENTIFICACION_CODIGO',
+                'HORAS',
+                'GRUPO_INVESTIGACION'
+            ];
+
+            // Usamos $tipoGrupo en el scope del callback
+            $callback = function () use ($proyecto, $columns, $nombreProyecto, $tipoGrupo) {
+                $file = fopen('php://output', 'w');
+
+                fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF)));
+                fputcsv($file, $columns, ';');
+
+                foreach ($proyecto->invi_detalle_integrante as $int) {
+
+                    $tipoParticipante = '';
+                    $cedula = '';
+
+                    if (!empty($int->ciinfper_doc)) {
+                        $tipoParticipante = 'DOCENTE';
+                        $cedula = $int->ciinfper_doc;
+                    } elseif (!empty($int->ciinfper_est)) {
+                        $tipoParticipante = 'ESTUDIANTE';
+                        $cedula = $int->ciinfper_est;
+                    }
+
+                    // TRUCO PARA EXCEL: Añadimos un tab (\t) al final. 
+                    // Esto fuerza a Excel a leerlo como texto manteniendo el cero inicial.
+                    if (!empty($cedula)) {
+                        $cedula = $cedula . "\t";
+                    }
+
+                    // LÓGICA DEL GRUPO: Acrónimo o Nombre Completo
+                    $nombreGrupoFinal = '';
+                    if ($int->grupo_investigacion) {
+                        if ($tipoGrupo === 'acronimo' && !empty($int->grupo_investigacion->acronimo)) {
+                            $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->acronimo));
+                        } else {
+                            $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->nombre_grupo));
+                        }
+                    }
+
+                    $row = [
+                        '1012',
+                        $proyecto->proyect_cod ?? '',
+                        strtoupper($nombreProyecto ?? ''),
+                        'INVESTIGACION E INNOVACION',
+                        $tipoParticipante,
+                        $cedula,
+                        '',
+                        $nombreGrupoFinal
+                    ];
+
+                    fputcsv($file, $row, ';');
+                }
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error al generar CSV: ' . $e->getMessage()], 500);
+        }
+    }
+    public function exportarParticipantesCACESGeneral(Request $request)
+    {
+        try {
+            $tipoNombre = $request->query('tipo_nombre', 'nombre');
+            $tipoGrupo = $request->query('tipo_grupo', 'nombre');
+            $searchQuery = $request->query('search_query');
+            $idConvocatoria = $request->query('id_convocatoria');
+
+            // Construir la consulta principal (con las mismas relaciones)
+            $query = Invi_proyectos::with(['invi_detalle_integrante' => function ($q) {
+                $q->where('estado', 1);
+            }, 'invi_detalle_integrante.grupo_investigacion'])
+                ->where('proyect_tipo', 'INVESTIGACIÓN');
+
+            // Aplicar filtros exactos de tu método index
+            if (!empty($searchQuery)) {
+                $query->where('proyect_cod', 'LIKE', "%{$searchQuery}%");
+            }
+            if (!empty($idConvocatoria)) {
+                $query->where('id_convocatoria', $idConvocatoria);
+            }
+
+            $fileName = 'Matriz_Proyectos-Participantes_CACES_' . date('Y_m_d_His') . '.csv';
+
+            $headers = [
+                "Content-type"        => "text/csv; charset=UTF-8",
+                "Content-Disposition" => "attachment; filename={$fileName}",
+                "Pragma"              => "no-cache",
+                "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
+                "Expires"             => "0"
+            ];
+
+            $columns = [
+                'CODIGO_IES',
+                'CODIGO',
+                'NOMBRE',
+                'TIPO_PROYECTO',
+                'TIPO_PARTICIPANTE',
+                'IDENTIFICACION_CODIGO',
+                'HORAS',
+                'GRUPO_INVESTIGACION'
+            ];
+
+            $callback = function () use ($query, $columns, $tipoNombre, $tipoGrupo) {
+                $file = fopen('php://output', 'w');
+
+                fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF)));
+                fputcsv($file, $columns, ';');
+
+                // Procesar la data en bloques (chunks) para no saturar memoria
+                $query->chunk(100, function ($proyectos) use ($file, $tipoNombre, $tipoGrupo) {
+                    foreach ($proyectos as $proyecto) {
+                        $nombreProyecto = $tipoNombre === 'titulo'
+                            ? (!empty($proyecto->proyect_titulo) ? $proyecto->proyect_titulo : $proyecto->proyect_nombre)
+                            : $proyecto->proyect_nombre;
+
+                        foreach ($proyecto->invi_detalle_integrante as $int) {
+                            $tipoParticipante = '';
+                            $cedula = '';
+
+                            if (!empty($int->ciinfper_doc)) {
+                                $tipoParticipante = 'DOCENTE';
+                                $cedula = $int->ciinfper_doc;
+                            } elseif (!empty($int->ciinfper_est)) {
+                                $tipoParticipante = 'ESTUDIANTE';
+                                $cedula = $int->ciinfper_est;
+                            }
+
+                            if (!empty($cedula)) {
+                                $cedula = $cedula . "\t";
+                            }
+
+                            $nombreGrupoFinal = '';
+                            if ($int->grupo_investigacion) {
+                                if ($tipoGrupo === 'acronimo' && !empty($int->grupo_investigacion->acronimo)) {
+                                    $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->acronimo));
+                                } else {
+                                    $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->nombre_grupo));
+                                }
+                            }
+
+                            $row = [
+                                '1012',
+                                $proyecto->proyect_cod ?? '',
+                                strtoupper($nombreProyecto ?? ''),
+                                'INVESTIGACION E INNOVACION',
+                                $tipoParticipante,
+                                $cedula,
+                                '',
+                                $nombreGrupoFinal
+                            ];
+
+                            fputcsv($file, $row, ';');
+                        }
+                    }
+                });
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error al generar CSV: ' . $e->getMessage()], 500);
+        }
+    }
+    public function exportarPresupuestoCACESGeneral(Request $request)
+    {
+        try {
+            $tipoNombre = $request->query('tipo_nombre', 'nombre');
+            $searchQuery = $request->query('search_query');
+            $idConvocatoria = $request->query('id_convocatoria');
+
+            // Consultar proyectos e incluir la relación de presupuesto
+            $query = Invi_proyectos::with('invi_detalle_presu_proy')
+                ->where('proyect_tipo', 'INVESTIGACIÓN');
+
+            // Aplicar filtros de la vista
+            if (!empty($searchQuery)) {
+                $query->where('proyect_cod', 'LIKE', "%{$searchQuery}%");
+            }
+            if (!empty($idConvocatoria)) {
+                $query->where('id_convocatoria', $idConvocatoria);
+            }
+
+            $fileName = 'Matriz_Presupuesto_CACES_' . date('Y_m_d_His') . '.csv';
+
+            $headers = [
+                "Content-type"        => "text/csv; charset=UTF-8",
+                "Content-Disposition" => "attachment; filename={$fileName}",
+                "Pragma"              => "no-cache",
+                "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
+                "Expires"             => "0"
+            ];
+
+            // Columnas según requerimiento exacto
+            $columns = [
+                'CODIGO_IES',
+                'CODIGO',
+                'NOMBRE',
+                'ANIO',
+                'PRESUPUESTO_PLANIFICADO',
+                'PRESUPUESTO_EJECUTADO'
+            ];
+
+            $callback = function () use ($query, $columns, $tipoNombre) {
+                $file = fopen('php://output', 'w');
+
+                fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF)));
+                fputcsv($file, $columns, ';');
+
+                // Procesar la data en bloques de 100
+                $query->chunk(100, function ($proyectos) use ($file, $tipoNombre) {
+                    foreach ($proyectos as $proyecto) {
+                        // 1. Determinar el nombre a usar
+                        $nombreProyecto = $tipoNombre === 'titulo'
+                            ? (!empty($proyecto->proyect_titulo) ? $proyecto->proyect_titulo : $proyecto->proyect_nombre)
+                            : $proyecto->proyect_nombre;
+
+                        // 2. Calcular Presupuesto Planificado sumando el campo total_presupuesto de los detalles
+                        $presupuestoPlanificado = 0;
+                        if ($proyecto->invi_detalle_presu_proy->isNotEmpty()) {
+                            $presupuestoPlanificado = $proyecto->invi_detalle_presu_proy->sum('total_presupuesto');
+                        }
+
+                        // Reemplazar la coma decimal si es necesario para evitar conflictos en Excel
+                        $presupuestoPlanificadoStr = number_format($presupuestoPlanificado, 2, '.', '');
+
+                        // 3. Crear Fila
+                        $row = [
+                            '1012',                         // CODIGO_IES
+                            $proyecto->proyect_cod ?? '',   // CODIGO
+                            strtoupper($nombreProyecto ?? ''), // NOMBRE
+                            '',                             // ANIO (En blanco según solicitud)
+                            $presupuestoPlanificadoStr,     // PRESUPUESTO_PLANIFICADO
+                            ''                              // PRESUPUESTO_EJECUTADO (En blanco según solicitud)
+                        ];
+
+                        fputcsv($file, $row, ';');
+                    }
+                });
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error al generar CSV Presupuesto: ' . $e->getMessage()], 500);
+        }
+    }
+    public function exportarProyectosCACES(Request $request)
+    {
+        try {
+            $tipoNombre = $request->query('tipo_nombre', 'nombre');
+            $searchQuery = $request->query('search_query');
+            $idConvocatoria = $request->query('id_convocatoria');
+
+            // Consultar proyectos e incluir todas las relaciones necesarias para el mapeo
+            $query = Invi_proyectos::with([
+                'invi_detalle_programa.invi_programa',
+                'invi_obj_proyectos',
+                'invi_detalle_lin_inves.sublineas_investigacion.linea_investigacion',
+                'invi_detalle_fac_proy.facultades_priori',
+                'invi_detalle_fac_proy.facultades',
+                'invi_detalle_integrante.funciones',
+                'invi_detalle_integrante.informacionPersonalD',
+                'invi_detalle_campo_unesco.campo_detallado',
+                'invi_detalle_alcance_territorial.invi_alcance_territorial',
+                'invi_det_impactos_esperados.invi_impactos',
+                'invi_detalle_fuente_finan.invi_fuente_finan',
+                'invi_detalle_param_cumpl.invi_param_cumpl',
+                'invi_detalle_inst_proy.praempresas'
+            ])->where('proyect_tipo', 'INVESTIGACIÓN');
+
+            // Filtros
+            if (!empty($searchQuery)) {
+                $query->where('proyect_cod', 'LIKE', "%{$searchQuery}%");
+            }
+            if (!empty($idConvocatoria)) {
+                $query->where('id_convocatoria', $idConvocatoria);
+            }
+
+            $fileName = 'Matriz_Proyectos_CACES_' . date('Y_m_d_His') . '.csv';
+            $headers = [
+                "Content-type"        => "text/csv; charset=UTF-8",
+                "Content-Disposition" => "attachment; filename={$fileName}",
+                "Pragma"              => "no-cache",
+                "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
+                "Expires"             => "0"
+            ];
+
+            // Columnas según requerimiento CACES en el orden del documento
+            $columns = [
+                'CODIGO_IES',
+                'CODIGO',
+                'NOMBRE',
+                'TIPO_PROYECTO',
+                'PROGRAMA',
+                'OBJETIVO',
+                'ESTADO',
+                'LINEA_INVESTIGACION',
+                'FACULTAD_ENTIDAD_RESPONABLE',
+                'FECHA_INICIO',
+                'FECHA_FIN_PLANEADO',
+                'FECHA_FIN_REAL',
+                'COORDINADOR_DIRECTOR',
+                'CORREO_ELECTRONICO_COORDINADOR',
+                'TELEFONO_COORDINADOR',
+                'CAMPO_DETALLADO',
+                'ALCANCE TERRITORIAL',
+                'IMPACTO_SOCIAL',
+                'IMPACTO_CIENTIFICO',
+                'IMPACTO_ECONOMICO',
+                'IMPACTO_POLITICO',
+                'OTRO_IMPACTO',
+                'INVESTIGADORES_ACREDITADOS_MINEDEC',
+                'FUENTE_FINANCIAMIENTO',
+                'DESCRIPCION_ACTIVIDAD_I+D',
+                'PARAMETRO_CUMPLIMIENTO',
+                'GRUPO_GASTO',
+                'ITEM',
+                'COOPERACIÓN',
+                'RED',
+                'RESULTADOS_VERIFICABLES',
+                'IMPACTO_AMBIENTAL'
+            ];
+
+            $callback = function () use ($query, $columns, $tipoNombre) {
+                $file = fopen('php://output', 'w');
+                fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF))); // UTF-8 BOM
+                fputcsv($file, $columns, ';');
+
+                $query->chunk(100, function ($proyectos) use ($file, $tipoNombre) {
+                    foreach ($proyectos as $proyecto) {
+
+                        // 1. Datos Base
+                        $nombreProyecto = $tipoNombre === 'titulo'
+                            ? (!empty($proyecto->proyect_titulo) ? $proyecto->proyect_titulo : $proyecto->proyect_nombre)
+                            : $proyecto->proyect_nombre;
+
+                        // 2. Fechas (Formato dd/mm/aaaa)[cite: 12]
+                        $fechaInicio = $proyecto->fechainicio_real ? Carbon::parse($proyecto->fechainicio_real)->format('d/m/Y') : '';
+                        $fechaFinPlan = $proyecto->fechafin ? Carbon::parse($proyecto->fechafin)->format('d/m/Y') : '';
+                        $fechaFinReal = $proyecto->fechafin_real ? Carbon::parse($proyecto->fechafin_real)->format('d/m/Y') : '';
+
+                        // 3. Obtener relaciones 1 a 1 / Mapeos directos
+                        $programa = $proyecto->invi_detalle_programa->first()?->invi_programa?->nombre_programa ?? '';
+
+                        $objetivoGen = $proyecto->invi_obj_proyectos->where('tipo_obj_proy', 'general')->first();
+                        $objetivo = $objetivoGen ? $objetivoGen->detalle_obj_proy : '';
+
+                        $lineaInv = $proyecto->invi_detalle_lin_inves->first()?->sublineas_investigacion?->linea_investigacion?->nombre_lin ?? '';
+
+                        // Facultad Prioritaria o principal[cite: 15]
+                        $facultadSiglas = '';
+                        $facPriori = $proyecto->invi_detalle_fac_proy->whereNotNull('id_facultad_priori')->first();
+                        if ($facPriori && $facPriori->facultades_priori) {
+                            $facultadSiglas = $facPriori->facultades_priori->siglas;
+                        } elseif ($proyecto->invi_detalle_fac_proy->first() && $proyecto->invi_detalle_fac_proy->first()->facultades) {
+                            $facultadSiglas = $proyecto->invi_detalle_fac_proy->first()->facultades->siglas;
+                        }
+
+                        // 4. Coordinador/Director[cite: 13, 15]
+                        $coordNombre = '';
+                        $coordCorreo = '';
+                        $coordTelf = '';
+                        $director = $proyecto->invi_detalle_integrante->first(function ($inte) {
+                            return $inte->es_coordinador == 1 || ($inte->funciones && stripos($inte->funciones->nombre_funcion, 'DIRECTOR') !== false);
+                        });
+                        if ($director && $director->informacionPersonalD) {
+                            $infoDir = $director->informacionPersonalD;
+                            $coordNombre = trim($infoDir->NombInfPer . ' ' . $infoDir->ApellInfPer);
+                            $coordCorreo = $infoDir->mailInst ?? $infoDir->mailPer;
+                            $coordTelf = $infoDir->CelularInfPer ?? $infoDir->Telf1InfPer;
+                        }
+
+                        // 5. Detalles adicionales
+                        $campoDet = $proyecto->invi_detalle_campo_unesco->first()?->campo_detallado?->codigo ?? '';
+                        $alcanceTerritorial = $proyecto->invi_detalle_alcance_territorial->first()?->invi_alcance_territorial?->nombre ?? '';
+                        $fuenteFinan = $proyecto->invi_detalle_fuente_finan->first()?->invi_fuente_finan?->nombre ?? '';
+                        $paramCumpl = $proyecto->invi_detalle_param_cumpl->first()?->invi_param_cumpl?->nombre ?? '';
+
+                        // 6. Impactos[cite: 13, 14, 15]
+                        $impSoc = '';
+                        $impCie = '';
+                        $impEco = '';
+                        $impPol = '';
+                        $impAmb = '';
+                        $impOtro = '';
+
+                        foreach ($proyecto->invi_det_impactos_esperados as $impacto) {
+                            $descImp = $impacto->descripcion_general;
+
+                            // Evaluamos directamente el ID del impacto basado en tu tabla invi_impactos
+                            switch ($impacto->id_impactos) {
+                                case 1: // 1: Impacto económico
+                                    $impEco = $descImp;
+                                    break;
+                                case 2: // 2: Impacto social
+                                    $impSoc = $descImp;
+                                    break;
+                                case 3: // 3: Impacto político
+                                    $impPol = $descImp;
+                                    break;
+                                case 4: // 4: Impacto científico
+                                    $impCie = $descImp;
+                                    break;
+                                case 5: // 5: Impacto ambiental
+                                    $impAmb = $descImp;
+                                    break;
+                                case 6: // 6: Otros impactos
+                                    $impOtro = $descImp;
+                                    break;
+                            }
+                        }
+
+                        // 7. Cooperación y Red (Nacional, Internacional, Ambos, No Aplica)[cite: 13, 15]
+                        $cooperacion = 'NO APLICA';
+                        $red = 'NO APLICA';
+                        $hasNacCoop = false;
+                        $hasIntCoop = false;
+                        $hasNacRed = false;
+                        $hasIntRed = false;
+
+                        foreach ($proyecto->invi_detalle_inst_proy as $inst) {
+                            if (!$inst->praempresas) continue;
+
+                            $pais = strtoupper($inst->praempresas->pais);
+                            $esRed = $inst->praempresas->es_red_investigacion == 1;
+
+                            if ($esRed) {
+                                if ($pais === 'ECUADOR') $hasNacRed = true;
+                                else $hasIntRed = true;
+                            } else {
+                                if ($pais === 'ECUADOR') $hasNacCoop = true;
+                                else $hasIntCoop = true;
+                            }
+                        }
+
+                        // Determinar resultado Cooperación
+                        if ($hasNacCoop && $hasIntCoop) $cooperacion = 'INTERNACIONAL Y NACIONAL';
+                        elseif ($hasNacCoop) $cooperacion = 'NACIONAL';
+                        elseif ($hasIntCoop) $cooperacion = 'INTERNACIONAL';
+
+                        // Determinar resultado Red
+                        if ($hasNacRed && $hasIntRed) $red = 'INTERNACIONAL Y NACIONAL';
+                        elseif ($hasNacRed) $red = 'NACIONAL';
+                        elseif ($hasIntRed) $red = 'INTERNACIONAL';
+
+                        // Crear la fila asegurando el orden del array $columns
+                        $row = [
+                            '1012',                                             // CODIGO_IES
+                            $proyecto->proyect_cod ?? '',                       // CODIGO[cite: 12]
+                            strtoupper($nombreProyecto ?? ''),                  // NOMBRE[cite: 12]
+                            $proyecto->proyect_tipo ?? '',                      // TIPO_PROYECTO[cite: 12]
+                            strtoupper($programa),                              // PROGRAMA[cite: 12]
+                            $objetivo,                                          // OBJETIVO[cite: 12]
+                            $proyecto->proyect_estado_cases ?? '',              // ESTADO (Instrucción explícita)[cite: 12, 15]
+                            $lineaInv,                                          // LINEA_INVESTIGACION[cite: 12]
+                            $facultadSiglas,                                    // FACULTAD_ENTIDAD_RESPONABLE[cite: 12]
+                            $fechaInicio,                                       // FECHA_INICIO (Instrucción explícita)[cite: 12, 15]
+                            $fechaFinPlan,                                      // FECHA_FIN_PLANEADO (Instrucción explícita)[cite: 12, 15]
+                            $fechaFinReal,                                      // FECHA_FIN_REAL (Instrucción explícita)[cite: 12, 15]
+                            strtoupper($coordNombre),                           // COORDINADOR_DIRECTOR[cite: 13]
+                            $coordCorreo,                                       // CORREO_ELECTRONICO_COORDINADOR[cite: 13]
+                            $coordTelf,                                         // TELEFONO_COORDINADOR[cite: 13]
+                            $campoDet,                                          // CAMPO_DETALLADO[cite: 13]
+                            $alcanceTerritorial,                                // ALCANCE TERRITORIAL[cite: 13]
+                            $impSoc,                                            // IMPACTO_SOCIAL[cite: 13]
+                            $impCie,                                            // IMPACTO_CIENTIFICO[cite: 13]
+                            $impEco,                                            // IMPACTO_ECONOMICO[cite: 13]
+                            $impPol,                                            // IMPACTO_POLITICO[cite: 13]
+                            $impOtro,                                           // OTRO_IMPACTO[cite: 13]
+                            '',                                                 // INVESTIGADORES_ACREDITADOS_MINEDEC (Instrucción explícita)[cite: 13]
+                            $fuenteFinan,                                       // FUENTE_FINANCIAMIENTO[cite: 13]
+                            $proyecto->proyect_descrip_act_i_d ?? '',           // DESCRIPCION_ACTIVIDAD_I+D (Instrucción explícita)[cite: 13, 15]
+                            $paramCumpl,                                        // PARAMETRO_CUMPLIMIENTO[cite: 13]
+                            'PUBLICA',                                          // GRUPO_GASTO (Instrucción explícita)[cite: 13]
+                            'PUBLICA',                                          // ITEM (Instrucción explícita)[cite: 13]
+                            $cooperacion,                                       // COOPERACIÓN[cite: 13]
+                            $red,                                               // RED[cite: 13]
+                            $proyecto->proyec_result_invest ?? '',              // RESULTADOS_VERIFICABLES (Fallback a campo general si aplica)[cite: 14, 15]
+                            $impAmb                                             // IMPACTO_AMBIENTAL[cite: 14]
+                        ];
+
+                        // Limpiar saltos de línea para el CSV
+                        $row = array_map(function ($val) {
+                            return str_replace(["\r", "\n"], " ", $val ?? '');
+                        }, $row);
+
+                        fputcsv($file, $row, ';');
+                    }
+                });
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error al generar CSV Proyectos: ' . $e->getMessage()], 500);
+        }
     }
 
     /**
@@ -1037,6 +1676,52 @@ class Invi_proyectosController extends Controller
                     ]);
                 }
             }
+            Invi_detalle_programa::where('proyect_id', $id)->delete();
+            if ($request->has('id_programa') && $request->id_programa) {
+                Invi_detalle_programa::insert([
+                    'proyect_id' => $id,
+                    'id_programa' => $request->id_programa
+                ]);
+            }
+            if ($request->has('nuevos_alcances') && is_array($request->nuevos_alcances)) {
+                foreach ($request->nuevos_alcances as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeCat = Invi_alcance_territorial::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeCat) {
+                        Invi_alcance_territorial::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            if ($request->has('nuevos_finan') && is_array($request->nuevos_finan)) {
+                foreach ($request->nuevos_finan as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeFuen = Invi_fuente_finan::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeFuen) {
+                        Invi_fuente_finan::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            if ($request->has('nuevos_params') && is_array($request->nuevos_params)) {
+                foreach ($request->nuevos_params as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeParms = Invi_param_cumpl::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeParms) {
+                        Invi_param_cumpl::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
             if ($request->has('nuevos_resultverif') && is_array($request->nuevos_resultverif)) {
                 foreach ($request->nuevos_resultverif as $nuevoNombre) {
                     $nombreLimpio = trim($nuevoNombre);
@@ -1049,6 +1734,75 @@ class Invi_proyectosController extends Controller
                         ]);
                     }
                 }
+            }
+            if ($request->has('nuevos_alcances') && is_array($request->nuevos_alcances)) {
+                foreach ($request->nuevos_alcances as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeCat = Invi_alcance_territorial::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeCat) {
+                        Invi_alcance_territorial::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            if ($request->has('nuevos_finan') && is_array($request->nuevos_finan)) {
+                foreach ($request->nuevos_finan as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeFuen = Invi_fuente_finan::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeFuen) {
+                        Invi_fuente_finan::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            if ($request->has('nuevos_params') && is_array($request->nuevos_params)) {
+                foreach ($request->nuevos_params as $nuevoNombre) {
+                    $nombreLimpio = trim($nuevoNombre);
+                    // Validar duplicados ignorando mayúsculas/minúsculas
+                    $existeParms = Invi_param_cumpl::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+                    if (!$existeParms) {
+                        Invi_param_cumpl::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                    }
+                }
+            }
+            // =========================================================
+            Invi_detalle_alcance_territorial::where('proyect_id', $id)->delete();
+
+            if ($request->filled('alcance_territorial')) {
+                $inputAlcance = $request->alcance_territorial;
+                $alcance_id = null;
+
+                if (is_numeric($inputAlcance)) {
+                    $alcance_id = $inputAlcance;
+                } else {
+                    $nombreLimpio = trim($inputAlcance);
+                    // Buscar si existe (ignorando mayúsculas/minúsculas)
+                    $alcanceExistente = Invi_alcance_territorial::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+
+                    if ($alcanceExistente) {
+                        $alcance_id = $alcanceExistente->alcance_id;
+                    } else {
+                        $nuevoAlcance = Invi_alcance_territorial::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                        $alcance_id = $nuevoAlcance->alcance_id;
+                    }
+                }
+
+                Invi_detalle_alcance_territorial::create([
+                    'proyect_id' => $id,
+                    'alcance_id' => $alcance_id
+                ]);
             }
             Invi_detalle_result_verifi::where('proyect_id', $id)->delete();
 
@@ -1100,6 +1854,19 @@ class Invi_proyectosController extends Controller
                         'id_subarea_unesco' => $id_unesco
                     ]);
                 }
+            }
+            Invi_detalle_campo_unesco::where('proyect_id', $id)->delete();
+
+            // Si envían nuevos campos, insertar usando la nueva tabla pivote
+            if ($request->has('campos_unesco') && is_array($request->campos_unesco)) {
+                $insertData = [];
+                foreach ($request->campos_unesco as $id_campo) {
+                    $insertData[] = [
+                        'proyect_id'      => $id,
+                        'id_campo_unesco' => $id_campo
+                    ];
+                }
+                Invi_detalle_campo_unesco::insert($insertData);
             }
             Invi_detalle_cobe::where('proyect_id', $id)->delete();
 

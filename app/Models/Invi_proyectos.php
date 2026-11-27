@@ -104,6 +104,11 @@ class Invi_proyectos extends Model
     {
         return $this->hasMany(Invi_detalle_area_unesco::class, 'proyect_id');
     }
+    //CAMPO_DETALLADO - se usara el valor codigo de la tabla campo_detallado_unesco
+    public function invi_detalle_campo_unesco()
+    {
+        return $this->hasMany(Invi_detalle_campo_unesco::class, 'proyect_id', 'proyect_id');
+    }
     public function invi_tip_proyectos()
     {
         return $this->hasOne(Invi_tip_proyect::class, 'id_tip_invi_proy');
@@ -140,6 +145,7 @@ class Invi_proyectos extends Model
     {
         return $this->hasMany(Invi_detalle_financia::class, 'proyect_id');
     }
+    
     public function invi_det_impactos_esperados()
     {
         return $this->hasMany(Invi_det_impactos_esperados::class, 'proyect_id');
@@ -168,6 +174,21 @@ class Invi_proyectos extends Model
     public function invi_detalle_programa()
     {
         return $this->hasMany(Invi_detalle_programa::class, 'proyect_id', 'proyect_id');
+    }
+    //ALCANCE TERRITORIAL 
+    public function invi_detalle_alcance_territorial()
+    {
+        return $this->hasMany(Invi_detalle_alcance_territorial::class, 'proyect_id', 'proyect_id');
+    }
+    //FUENTE_FINANCIAMIENTO
+    public function invi_detalle_fuente_finan()
+    {
+        return $this->hasMany(Invi_detalle_fuente_finan::class, 'proyect_id', 'proyect_id');
+    }
+    //PARAMETRO_CUMPLIMIENTO
+    public function invi_detalle_param_cumpl()
+    {
+        return $this->hasMany(Invi_detalle_param_cumpl::class, 'proyect_id', 'proyect_id');
     }
     //RESULTADOS_VERIFICABLES
     public function invi_detalle_result_verifi()
