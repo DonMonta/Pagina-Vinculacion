@@ -375,4 +375,27 @@ class Invi_normativasController extends Controller
             ], 500);
         }
     }
+    public function verArchivoNormativa(Request $request)
+    {
+        $codSeguro = basename($request->query('cod_norma'));
+        $archivoSeguro = basename($request->query('archivo'));
+
+        if (!$codSeguro || !$archivoSeguro) {
+            return response()->json(['message' => 'Parámetros incompletos.'], 400);
+        }
+
+        $path = public_path("Documentos/Vinculación/Normativas/{$codSeguro}/{$archivoSeguro}");
+
+        if (!File::exists($path)) {
+            return response()->json(['message' => 'El documento solicitado no existe.'], 404);
+        }
+
+        $contenido = File::get($path);
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"'
+        ]);
+    }
+    
 }

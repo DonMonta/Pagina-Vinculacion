@@ -35,6 +35,7 @@ use App\Http\Controllers\Invi_tipos_normativasController;
 use App\Http\Controllers\Invi_normativasController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\DepartamentoDetalleController;
+use App\Http\Controllers\BitacoraController;
 
 
 /*
@@ -128,12 +129,21 @@ Route::prefix('vin')->group(function () {
         Route::post('subir_archivo_anexo', [Invi_proyectosController::class, 'uploadArchivo']);
         //Definición de ruta para obtener los anexos de un proyecto
         Route::get('ver-evidencia-proyecto/{codigoProyecto}/{filename}', [Invi_proyectosController::class, 'verEvidenciaProyecto']);
+        //Definición de ruta para obtener los anexos de integrantes de un proyecto
+        Route::get('ver-anexo-integrante/{ci}/{filename}', [Invi_proyectosController::class, 'verAnexoIntegrante']);
+        //Definición de ruta para obtener los anexos baja de integrantes  de un proyecto
+        Route::get('ver-anexo-bajas-integrante/{ci}/{filename}', [Invi_proyectosController::class, 'verAnexoBajasIntegrante']);
         //Definición de ruta para subir un archivo
         Route::post('subir_archivo_anexo_darbaja', [Invi_proyectosController::class, 'uploadArchivoDarBaja']);
         //Definición de endpoint para guardar/reemplazar un integrante (modo nuevo o reemplazo)
         Route::post('integrantes/guardar', [Invi_proyectosController::class, 'guardarCambios']);
         //Definición de endpoint para obtener las estadísticas de proyectos y integrantes
         Route::get('dashboard/stats', [Invi_proyectosController::class, 'getStats']);
+         //Definición de endpoint para generar un reporte de participantes en formato CACES
+        Route::get('proyectos/{id}/exportar-caces', [Invi_proyectosController::class, 'exportarParticipantesCACES']);
+        Route::get('proyectos/exportar-caces-general', [Invi_proyectosController::class, 'exportarParticipantesCACESGeneral']);
+        Route::get('proyectos/exportar-caces-presupuesto', [Invi_proyectosController::class, 'exportarPresupuestoCACESGeneral']);
+        Route::get('proyectos/exportar-caces-proyectos', [Invi_proyectosController::class, 'exportarProyectosCACES']);
         //Definición de endpoint para el recurso Agenda_ODS, perimitiendo operaciones CRUD
         Route::apiResource("agenda_ods", Agenda_ODSController::class);
          //Definición de ruta para obtener los anexos de una agenda ods
@@ -319,6 +329,8 @@ Route::prefix('vin')->group(function () {
         Route::delete('habilitar_normativa/{id}', [Invi_normativasController::class, 'habilitar']);
         //Endpoint para inhabilitar una normativa
         Route::delete('inhabilitar_normativa/{id}', [Invi_normativasController::class, 'destroy']);
+        Route::post('subir_archivo_normativa', [Invi_normativasController::class, 'uploadArchivo']);
+        Route::get('ver-archivo-normativa', [Invi_normativasController::class, 'verArchivoNormativa']);
         /**
          * --------------------------------------------------------------------------
          * Rutas de Gestión de Departamentos (DepartamentoController)
@@ -341,8 +353,19 @@ Route::prefix('vin')->group(function () {
         // Registra de forma automática los endpoints CRUD para la API (index, store, show, update, destroy)
         Route::apiResource("detalle_departamentos", DepartamentoDetalleController::class);
         Route::delete('elimi_detalle_departamentos/{id}', [DepartamentoDetalleController::class, 'destroy']);
+
+        /**
+         * ----------------------------------------------------------------------
+         * Rutas de Gestión de Bitácora (BitacoraController)
+         * ----------------------------------------------------------------------
+         * Define los puntos de acceso (endpoints) para el ciclo de vida del recurso.
+         * Incluye operaciones para obtener la lista de bitácoras y para obtener
+         * la información de una bitácora específica.
+         */
+        //Definición de endpoint para obtener las acciones de la bitácora de investigación
+        Route::get('bitacora-vinculacion/{identificador}', [BitacoraController::class, 'obtenerBitacoraVINCULACION']);
         //Endpoint para subir un archivo
-        Route::post('subir_archivo_normativa', [Invi_normativasController::class, 'uploadArchivo']);
+       
         Route::get('getDirectoresIndProyectosVinculacion/{id}', [Invi_proyectosController::class, 'getDirectoresiNDProyectosVinculacion']);
         Route::get('getSubDirectoresIndProyectosVinculacion/{id}', [Invi_proyectosController::class, 'getSubDireIndProyectosVinculacion']);
         Route::get('getDocentesIndProyectosVinculacion/{id}', [Invi_proyectosController::class, 'getDocentesIndProyectosVinculacion']);

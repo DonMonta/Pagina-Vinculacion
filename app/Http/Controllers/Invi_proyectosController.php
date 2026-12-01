@@ -861,11 +861,10 @@ class Invi_proyectosController extends Controller
         try {
             // Recibimos las opciones seleccionadas por el usuario
             $tipoNombre = $request->query('tipo_nombre', 'nombre');
-            $tipoGrupo = $request->query('tipo_grupo', 'nombre');
 
             $proyecto = Invi_proyectos::with(['invi_detalle_integrante' => function ($query) {
                 $query->where('estado', 1);
-            }, 'invi_detalle_integrante.grupo_investigacion'])->findOrFail($id);
+            }])->findOrFail($id);
 
             $nombreProyecto = $tipoNombre === 'titulo' ? $proyecto->proyect_titulo : $proyecto->proyect_nombre;
 
@@ -891,7 +890,7 @@ class Invi_proyectosController extends Controller
             ];
 
             // Usamos $tipoGrupo en el scope del callback
-            $callback = function () use ($proyecto, $columns, $nombreProyecto, $tipoGrupo) {
+            $callback = function () use ($proyecto, $columns, $nombreProyecto) {
                 $file = fopen('php://output', 'w');
 
                 fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF)));
@@ -918,19 +917,12 @@ class Invi_proyectosController extends Controller
 
                     // LÓGICA DEL GRUPO: Acrónimo o Nombre Completo
                     $nombreGrupoFinal = '';
-                    if ($int->grupo_investigacion) {
-                        if ($tipoGrupo === 'acronimo' && !empty($int->grupo_investigacion->acronimo)) {
-                            $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->acronimo));
-                        } else {
-                            $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->nombre_grupo));
-                        }
-                    }
 
                     $row = [
                         '1012',
                         $proyecto->proyect_cod ?? '',
                         strtoupper($nombreProyecto ?? ''),
-                        'INVESTIGACION E INNOVACION',
+                        'VINCULACION',
                         $tipoParticipante,
                         $cedula,
                         '',
@@ -952,15 +944,14 @@ class Invi_proyectosController extends Controller
     {
         try {
             $tipoNombre = $request->query('tipo_nombre', 'nombre');
-            $tipoGrupo = $request->query('tipo_grupo', 'nombre');
             $searchQuery = $request->query('search_query');
             $idConvocatoria = $request->query('id_convocatoria');
 
             // Construir la consulta principal (con las mismas relaciones)
             $query = Invi_proyectos::with(['invi_detalle_integrante' => function ($q) {
                 $q->where('estado', 1);
-            }, 'invi_detalle_integrante.grupo_investigacion'])
-                ->where('proyect_tipo', 'INVESTIGACIÓN');
+            }])
+                ->where('proyect_tipo', 'VINCULACIÓN');
 
             // Aplicar filtros exactos de tu método index
             if (!empty($searchQuery)) {
@@ -991,14 +982,14 @@ class Invi_proyectosController extends Controller
                 'GRUPO_INVESTIGACION'
             ];
 
-            $callback = function () use ($query, $columns, $tipoNombre, $tipoGrupo) {
+            $callback = function () use ($query, $columns, $tipoNombre) {
                 $file = fopen('php://output', 'w');
 
                 fputs($file, $bom = (chr(0xEF) . chr(0xBB) . chr(0xBF)));
                 fputcsv($file, $columns, ';');
 
                 // Procesar la data en bloques (chunks) para no saturar memoria
-                $query->chunk(100, function ($proyectos) use ($file, $tipoNombre, $tipoGrupo) {
+                $query->chunk(100, function ($proyectos) use ($file, $tipoNombre) {
                     foreach ($proyectos as $proyecto) {
                         $nombreProyecto = $tipoNombre === 'titulo'
                             ? (!empty($proyecto->proyect_titulo) ? $proyecto->proyect_titulo : $proyecto->proyect_nombre)
@@ -1021,19 +1012,12 @@ class Invi_proyectosController extends Controller
                             }
 
                             $nombreGrupoFinal = '';
-                            if ($int->grupo_investigacion) {
-                                if ($tipoGrupo === 'acronimo' && !empty($int->grupo_investigacion->acronimo)) {
-                                    $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->acronimo));
-                                } else {
-                                    $nombreGrupoFinal = strtoupper(trim($int->grupo_investigacion->nombre_grupo));
-                                }
-                            }
 
                             $row = [
                                 '1012',
                                 $proyecto->proyect_cod ?? '',
                                 strtoupper($nombreProyecto ?? ''),
-                                'INVESTIGACION E INNOVACION',
+                                'VINCULACION',
                                 $tipoParticipante,
                                 $cedula,
                                 '',
@@ -1062,7 +1046,7 @@ class Invi_proyectosController extends Controller
 
             // Consultar proyectos e incluir la relación de presupuesto
             $query = Invi_proyectos::with('invi_detalle_presu_proy')
-                ->where('proyect_tipo', 'INVESTIGACIÓN');
+                ->where('proyect_tipo', 'VINCULACIÓN');
 
             // Aplicar filtros de la vista
             if (!empty($searchQuery)) {
@@ -1159,7 +1143,7 @@ class Invi_proyectosController extends Controller
                 'invi_detalle_fuente_finan.invi_fuente_finan',
                 'invi_detalle_param_cumpl.invi_param_cumpl',
                 'invi_detalle_inst_proy.praempresas'
-            ])->where('proyect_tipo', 'INVESTIGACIÓN');
+            ])->where('proyect_tipo', 'VINCULACIÓN');
 
             // Filtros
             if (!empty($searchQuery)) {
@@ -1248,6 +1232,9 @@ class Invi_proyectosController extends Controller
                         } elseif ($proyecto->invi_detalle_fac_proy->first() && $proyecto->invi_detalle_fac_proy->first()->facultades) {
                             $facultadSiglas = $proyecto->invi_detalle_fac_proy->first()->facultades->siglas;
                         }
+                        if (strtoupper(trim($facultadSiglas)) === 'SC') {
+                            $facultadSiglas = 'SEDE';
+                        }
 
                         // 4. Coordinador/Director[cite: 13, 15]
                         $coordNombre = '';
@@ -1260,7 +1247,7 @@ class Invi_proyectosController extends Controller
                             $infoDir = $director->informacionPersonalD;
                             $coordNombre = trim($infoDir->NombInfPer . ' ' . $infoDir->ApellInfPer);
                             $coordCorreo = $infoDir->mailInst ?? $infoDir->mailPer;
-                            $coordTelf = $infoDir->CelularInfPer ?? $infoDir->Telf1InfPer;
+                            $coordTelf = $infoDir->CelularInfPer . "\t" ?? $infoDir->Telf1InfPer . "\t";
                         }
 
                         // 5. Detalles adicionales
@@ -1341,7 +1328,7 @@ class Invi_proyectosController extends Controller
                             '1012',                                             // CODIGO_IES
                             $proyecto->proyect_cod ?? '',                       // CODIGO[cite: 12]
                             strtoupper($nombreProyecto ?? ''),                  // NOMBRE[cite: 12]
-                            $proyecto->proyect_tipo ?? '',                      // TIPO_PROYECTO[cite: 12]
+                            'VINCULACION',                      // TIPO_PROYECTO[cite: 12]
                             strtoupper($programa),                              // PROGRAMA[cite: 12]
                             $objetivo,                                          // OBJETIVO[cite: 12]
                             $proyecto->proyect_estado_cases ?? '',              // ESTADO (Instrucción explícita)[cite: 12, 15]
@@ -1544,9 +1531,12 @@ class Invi_proyectosController extends Controller
             $proyecto->proyect_justificacion = $request->proyect_justificacion;
             $proyecto->proyect_fecha_pres = $request->proyect_fecha_pres;
             $proyecto->fechainicio = $request->fechainicio;
+            $proyecto->fechainicio_real = $request->fechainicio_real;
             $proyecto->fechafin = $request->fechafin;
+            $proyecto->fechafin_real = $request->fechafin_real;
             $proyecto->proyect_duracion_mes = $request->proyect_duracion_mes;
             $proyecto->proyect_estado = $request->proyect_estado;
+            $proyecto->proyect_estado_cases = $request->proyect_estado_cases;
             $proyecto->proyect_desc_situ_act = $request->proyect_desc_situ_act;
             $proyecto->proyect_diag_probl = $request->proyect_diag_probl;
             $proyecto->proyect_contribucion_soci = $request->proyect_contribucion_soci;
@@ -1735,45 +1725,7 @@ class Invi_proyectosController extends Controller
                     }
                 }
             }
-            if ($request->has('nuevos_alcances') && is_array($request->nuevos_alcances)) {
-                foreach ($request->nuevos_alcances as $nuevoNombre) {
-                    $nombreLimpio = trim($nuevoNombre);
-                    // Validar duplicados ignorando mayúsculas/minúsculas
-                    $existeCat = Invi_alcance_territorial::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
-                    if (!$existeCat) {
-                        Invi_alcance_territorial::create([
-                            'nombre' => $nombreLimpio,
-                            'estado' => 1
-                        ]);
-                    }
-                }
-            }
-            if ($request->has('nuevos_finan') && is_array($request->nuevos_finan)) {
-                foreach ($request->nuevos_finan as $nuevoNombre) {
-                    $nombreLimpio = trim($nuevoNombre);
-                    // Validar duplicados ignorando mayúsculas/minúsculas
-                    $existeFuen = Invi_fuente_finan::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
-                    if (!$existeFuen) {
-                        Invi_fuente_finan::create([
-                            'nombre' => $nombreLimpio,
-                            'estado' => 1
-                        ]);
-                    }
-                }
-            }
-            if ($request->has('nuevos_params') && is_array($request->nuevos_params)) {
-                foreach ($request->nuevos_params as $nuevoNombre) {
-                    $nombreLimpio = trim($nuevoNombre);
-                    // Validar duplicados ignorando mayúsculas/minúsculas
-                    $existeParms = Invi_param_cumpl::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
-                    if (!$existeParms) {
-                        Invi_param_cumpl::create([
-                            'nombre' => $nombreLimpio,
-                            'estado' => 1
-                        ]);
-                    }
-                }
-            }
+            
             // =========================================================
             Invi_detalle_alcance_territorial::where('proyect_id', $id)->delete();
 
@@ -1802,6 +1754,64 @@ class Invi_proyectosController extends Controller
                 Invi_detalle_alcance_territorial::create([
                     'proyect_id' => $id,
                     'alcance_id' => $alcance_id
+                ]);
+            }
+            Invi_detalle_fuente_finan::where('proyect_id', $id)->delete();
+
+            if ($request->filled('fuente_finan')) {
+                $inputFuenteFina = $request->fuente_finan;
+                $id_fuente_finan = null;
+
+                if (is_numeric($inputFuenteFina)) {
+                    $id_fuente_finan = $inputFuenteFina;
+                } else {
+                    $nombreLimpio = trim($inputFuenteFina);
+                    // Buscar si existe (ignorando mayúsculas/minúsculas)
+                    $fuentefinaExistente = Invi_fuente_finan::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+
+                    if ($fuentefinaExistente) {
+                        $id_fuente_finan = $fuentefinaExistente->id_fuente_finan;
+                    } else {
+                        $nuevoFuenteFina = Invi_fuente_finan::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                        $id_fuente_finan = $nuevoFuenteFina->id_fuente_finan;
+                    }
+                }
+
+                Invi_detalle_fuente_finan::create([
+                    'proyect_id' => $id,
+                    'id_fuente_finan' => $id_fuente_finan
+                ]);
+            }
+            Invi_detalle_param_cumpl::where('proyect_id', $id)->delete();
+
+            if ($request->filled('params_cumpli')) {
+                $inputParams = $request->params_cumpli;
+                $id_param_cumpl = null;
+
+                if (is_numeric($inputParams)) {
+                    $id_param_cumpl = $inputParams;
+                } else {
+                    $nombreLimpio = trim($inputParams);
+                    // Buscar si existe (ignorando mayúsculas/minúsculas)
+                    $paramscumpliExistente = Invi_param_cumpl::whereRaw('LOWER(nombre) = ?', [strtolower($nombreLimpio)])->first();
+
+                    if ($paramscumpliExistente) {
+                        $id_param_cumpl = $paramscumpliExistente->id_param_cumpl;
+                    } else {
+                        $nuevoParams = Invi_param_cumpl::create([
+                            'nombre' => $nombreLimpio,
+                            'estado' => 1
+                        ]);
+                        $id_param_cumpl = $nuevoParams->id_param_cumpl;
+                    }
+                }
+
+                Invi_detalle_param_cumpl::create([
+                    'proyect_id' => $id,
+                    'id_param_cumpl' => $id_param_cumpl
                 ]);
             }
             Invi_detalle_result_verifi::where('proyect_id', $id)->delete();
