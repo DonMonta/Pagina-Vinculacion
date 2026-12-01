@@ -155,15 +155,24 @@
 
             <td class="py-4 px-4 align-top whitespace-nowrap">
               <div v-if="post.archivo">
-                <a :href="getPdfUrl(post.cod_norma,post.archivo)"
-                  target="_blank"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 rounded-lg hover:bg-rose-100 transition-all border border-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <button type="button"
+                  @click="verPdfNormativa(post.cod_norma, post.archivo, 'pdf_' + post.id_normativas)"
+                  :disabled="botonCargando === 'pdf_' + post.id_normativas"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 rounded-lg hover:bg-rose-100 transition-all border border-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20 disabled:opacity-50">
+                  
+                  <!-- Spinner -->
+                  <svg v-if="botonCargando === 'pdf_' + post.id_normativas" class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+
+                  <!-- Ícono PDF -->
+                  <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <polyline points="14 2 14 8 20 8" />
                   </svg>
-                  <span>Ver PDF</span>
-                </a>
+                  <span>{{ botonCargando === 'pdf_' + post.id_normativas ? 'Cargando...' : 'Ver PDF' }}</span>
+                </button>
               </div>
               <span v-else class="text-xs text-gray-400 italic">Sin documento</span>
             </td>
@@ -474,16 +483,27 @@
               </div>
             </div>
 
-            <div v-if="formulario.ad_archivo_url && !archivoSeleccionado" class="mt-4 col-span-1 lg:col-span-2">
-              <label class="block text-xs font-bold mb-2 text-gray-700 dark:text-gray-300">Documento
-                Actual:</label>
-              <div
-                class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50">
-                <iframe :src="formulario.ad_archivo_url" class="w-full h-full border-0"></iframe>
+            <div v-if="formulario.archivo && !archivoSeleccionado" class="mt-4 col-span-1 lg:col-span-2">
+              <label class="block text-xs font-bold mb-2 text-gray-700 dark:text-gray-300">
+                Documento Actual:
+              </label>
+
+              <div v-if="cargandoIframePdf"
+                class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center animate-pulse">
+                <span class="text-sm text-gray-500">Cargando documento seguro...</span>
               </div>
+
+              <div v-else-if="formulario.pdfBlobUrl"
+                class="w-full h-[400px] border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50">
+                <iframe :src="formulario.pdfBlobUrl" class="w-full h-full border-0"></iframe>
+              </div>
+
               <div class="mt-2 text-right">
-                <a :href="formulario.ad_archivo_url" target="_blank"
-                  class="text-sm text-brand-600 hover:underline">Abrir en nueva pestaña</a>
+                <button type="button" v-if="formulario.pdfBlobUrl"
+                  @click="abrirBlobEnNuevaPestana(formulario.pdfBlobUrl)"
+                  class="text-sm text-brand-600 hover:underline bg-transparent border-0 cursor-pointer">
+                  Abrir en nueva pestaña
+                </button>
               </div>
             </div>
             <div class="mt-2">
@@ -595,6 +615,7 @@ export default {
       idus: 0,
       baseUrl: "/vin",
       botonCargando: null,
+      cargandoIframePdf: false,
       UsuarioInfo: {},
       formulario: {
         id_normativas: null,
@@ -606,7 +627,8 @@ export default {
         archivo: null,
         id_tipo_normativa: null,
         id_departamento: null,
-        ad_archivo_url: null
+        ad_archivo_url: null,
+        pdfBlobUrl: null
       },
       filteredarray: [],
       searchQuery: "",
@@ -818,7 +840,8 @@ export default {
           archivo: user.archivo,
           ad_archivo_url: user.ad_archivo_url,
           id_tipo_normativa: user.id_tipo_normativa,
-          id_departamento: user.id_departamento
+          id_departamento: user.id_departamento,
+          pdfBlobUrl: null
 
         };
         this.estadoBool = user.estado === 1;
@@ -842,11 +865,65 @@ export default {
         parseCampo('aprobacion', user.aprobacion);
 
         this.isModalOpen = true;
+        this.cargarPdfIframe();
       } catch (e) {
         console.error("Error al abrir modal de edición:", e);
       } finally {
         this.botonCargando = null;
       }
+    },
+    async verPdfNormativa(cod_norma, filename, idBoton) {
+      if (!cod_norma || !filename) return;
+      this.botonCargando = idBoton;
+      try {
+        const response = await API.get(`${this.baseUrl}/ver-archivo-normativa`, {
+          params: { cod_norma, archivo: filename },
+          responseType: 'blob'
+        });
+
+        const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+        const blobUrl = window.URL.createObjectURL(fileBlob);
+
+        window.open(blobUrl, '_blank');
+        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+      } catch (error) {
+        console.error("Error al obtener el PDF:", error);
+        mostraralertas2("El documento no está disponible o no tiene permisos.", "error");
+      } finally {
+        this.botonCargando = null;
+      }
+    },
+
+    async cargarPdfIframe() {
+      if (!this.formulario?.cod_norma || !this.formulario?.archivo) return;
+
+      // Libera memoria si existía un blob anterior
+      if (this.formulario.pdfBlobUrl) {
+        window.URL.revokeObjectURL(this.formulario.pdfBlobUrl);
+        this.formulario.pdfBlobUrl = null;
+      }
+
+      this.cargandoIframePdf = true;
+      try {
+        const response = await API.get(`${this.baseUrl}/ver-archivo-normativa`, {
+          params: {
+            cod_norma: this.formulario.cod_norma,
+            archivo: this.formulario.archivo
+          },
+          responseType: 'blob'
+        });
+
+        const fileBlob = new Blob([response.data], { type: 'application/pdf' });
+        this.formulario.pdfBlobUrl = window.URL.createObjectURL(fileBlob);
+      } catch (error) {
+        console.error("Error cargando PDF en iframe:", error);
+      } finally {
+        this.cargandoIframePdf = false;
+      }
+    },
+
+    abrirBlobEnNuevaPestana(blobUrl) {
+      if (blobUrl) window.open(blobUrl, '_blank');
     },
     handleFileChange(event) {
       //Obtener el archivo seleccionado por el usuario
@@ -939,9 +1016,6 @@ export default {
         // Mapeamos los datos iniciales agregando propiedades reactivas para el docente
         this.filteredarray = data.map(item => ({
           ...item,
-          ad_archivo_url: item.archivo
-            ? `${rootURL}/Documentos/VINCULACIÓN/Normativas/${item.cod_norma}/${item.archivo}`
-            : null,
           docente: null,
           cargandoDocente: false,
           errorDocente: ''

@@ -23,6 +23,7 @@ import ConvocatoriaView from '../views/Admin/Proyectos/Convocatoria/Convocatoria
 import TipoProyectoView from '../views/Admin/Proyectos/Tipos_Proyect_Vinc/Tipo_Proyect_VincView.vue'
 import NormativasView from '../views/Admin/Normativas/NormativasView.vue'
 import Det_DepartView from '../views/Admin/Detalle_Departamento/Det_DepartView.vue'
+import PerfilACTAllView from "../views/Admin/Perfil/PerfilAllView.vue";
 
 
 const routes = [
@@ -145,6 +146,11 @@ const routes = [
     path: '/site-admin/det_departamento', 
     name: 'site-admin-det_departamento',  
     component: Det_DepartView   
+  },
+  {
+    path: "/site-admin/admperfil",
+    name: "site-admin-admperfil",
+    component: PerfilACTAllView,
   },
 ]
 

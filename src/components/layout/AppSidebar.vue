@@ -231,8 +231,8 @@ const menuData = [
         name: "Proyectos",
         subItems: [
           { name: "Convocatorias", path: "/site-admin/proyectos/convocatoria", pro: false, new: true },
-          { name: "Tipos de Proyectos de Vinculación", path: "/site-admin/proyectos/tipo_proyecto_vin", pro: true, new: true },
-          { name: "Lista de Proyectos", path: "/site-admin/proyectos", pro: false, new: true },
+          { name: "Tipos de Proyectos de Vinculación", path: "/site-admin/proyectos/tipo_proyecto_vin", pro: false, new: true },
+          { name: "Lista de Proyectos", path: "/site-admin/proyectos", pro: true, new: true },
         ],
       },
       {
