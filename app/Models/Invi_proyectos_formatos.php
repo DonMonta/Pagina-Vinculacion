@@ -35,5 +35,9 @@ class Invi_proyectos_formatos extends Model
     {
         return $this->hasMany(Invi_informes::class, 'id_proyecto_formato', 'id_proyecto_formato');
     }
-
+    public function habilitaciones()
+    {
+        return $this->hasMany(Invi_habilitaciones_informes::class, 'id_proyecto_formato', 'id_proyecto_formato')
+            ->orderByDesc('id_habilitacion');
+    }
 }

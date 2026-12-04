@@ -18,6 +18,7 @@ class Invi_plantilla_formato extends Model
         'codigo_formato',
         'nombre_formato',
         'version',
+        'resolucion',
         'estado_aprobacion',
         'fecha_aprobacion',
         'plantilla_blade',
