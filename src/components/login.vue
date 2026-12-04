@@ -4,6 +4,7 @@
       <div class="relative flex flex-col justify-center w-full h-screen lg:flex-row dark:bg-gray-900">
         <div class="flex flex-col flex-1 w-full lg:w-1/2">
           <div class="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
+          <template v-if="!loginInstance.showTwoFactor">
             <img src="@/assets/img/img/logovincusinfondo.png" width="150" height="40" alt="Logo" class="face-icon">
             <div>
               <div class="mb-5 sm:mb-8">
@@ -84,6 +85,15 @@
                 </div>
               </div>
             </div>
+
+          </template>
+          <TwoFactorShield
+              v-else
+              :twoFactorData="loginInstance.twoFactorData"
+              :apiBaseUrl="loginInstance.apiBaseUrl"
+              @verified="handleVerified"
+              @cancel="handleCancel"
+            />
           </div>
         </div>
         <div class="relative items-center hidden w-full h-full lg:w-1/2 bg-brand-950 dark:bg-white/5 lg:grid">
@@ -109,6 +119,7 @@ import { ref, watch } from "vue";
 import script3 from "@/assets/js/login";
 import CommonGridShape from "@/components/common/CommonGridShape.vue";
 import FullScreenLayout from "@/components/layout/FullScreenLayout.vue";
+import TwoFactorShield from "@/components/auth/TwoFactorShield.vue";
 import { useRouter } from "vue-router";
 import { reactive } from "vue";
 const email = ref("");
@@ -132,6 +143,14 @@ const togglePasswordVisibility = () => {
 };
 const handleSubmit = () => {
   loginInstance.login.call(loginInstance);
+};
+const handleVerified = (payload) => {
+  loginInstance.onTwoFactorVerified.call(loginInstance, payload);
+};
+
+const handleCancel = () => {
+  password.value = "";
+  loginInstance.cancelTwoFactor.call(loginInstance);
 };
 
 </script>

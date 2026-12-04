@@ -240,6 +240,7 @@ const menuData = [
         name: "Docente",
         subItems: [
           { name: "Mi Perfil", path: "/site-admin/docperfil", pro: false, new: true },
+          { name: "Informes de Proyectos", path: "/site-admin/docinformesproyecto", pro: false, new: true },
         ],
       },
       {
@@ -259,6 +260,14 @@ const menuData = [
           { name: "Roles del equipo de Vinculación", path: "/site-admin/roles_equipo", pro: false, new: true },
           { name: "Equipo de Trabajo", path: "/site-admin/equipo", pro: false, new: true },
           { name: "Responsables de Vinculación de Facultades", path: "/site-admin/responsables_vin", pro: false, new: true },
+        ],
+      },
+      {
+        icon: BoxCubeIcon,
+        name: "Seguimiento",
+        subItems: [
+          { name: "Plantillas y Formatos", path: "/site-admin/plantillas_formatos", pro: false, new: true },
+          { name: "Seguimiento de Proyectos", path: "/site-admin/seguimiento_proyectos_vinc", pro: false, new: true },
         ],
       },
 

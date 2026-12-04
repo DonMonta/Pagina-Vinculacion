@@ -24,6 +24,9 @@ import TipoProyectoView from '../views/Admin/Proyectos/Tipos_Proyect_Vinc/Tipo_P
 import NormativasView from '../views/Admin/Normativas/NormativasView.vue'
 import Det_DepartView from '../views/Admin/Detalle_Departamento/Det_DepartView.vue'
 import PerfilACTAllView from "../views/Admin/Perfil/PerfilAllView.vue";
+import PlantillasFormatosView from "../views/Admin/Seguimiento/PlantillasFormato/PlantillasFormatosView.vue";
+import SeguimientoProyectosVincView from "../views/Admin/Seguimiento/Vista_Seguimiento/SeguimientoProyectosVincView.vue";
+import DocenteInformesProyectoView from "../views/Docente/Perfil/DocenteInformesProyectoView.vue";
 
 
 const routes = [
@@ -151,6 +154,21 @@ const routes = [
     path: "/site-admin/admperfil",
     name: "site-admin-admperfil",
     component: PerfilACTAllView,
+  },
+  {
+    path: '/site-admin/plantillas_formatos',
+    name: 'site-admin-plantillas_formatos',
+    component: PlantillasFormatosView,
+  },
+  {
+    path: '/site-admin/seguimiento_proyectos_vinc',
+    name: 'site-admin-seguimiento_proyectos_vinc',
+    component: SeguimientoProyectosVincView,
+  },
+  {
+    path: '/site-admin/docinformesproyecto',
+    name: 'site-admin-docinformesproyecto',
+    component: DocenteInformesProyectoView,
   },
 ]
 
