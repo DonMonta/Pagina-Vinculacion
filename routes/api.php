@@ -36,6 +36,9 @@ use App\Http\Controllers\Invi_normativasController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\DepartamentoDetalleController;
 use App\Http\Controllers\BitacoraController;
+use App\Http\Controllers\PlantillaFormatoController;
+use App\Http\Controllers\SeguimientoProyectosController;
+use App\Http\Controllers\DocenteInformesController;
 
 
 /*
@@ -74,6 +77,12 @@ Route::prefix('vin')->group(function () {
     Route::get('getProyectosVinculacionInfo', [Invi_proyectosController::class, 'getProyectosVinculacionInfo']);
 
     Route::post('login', [AuthController::class, 'login']);
+    Route::post('2fa/webauthn/register-options', [AuthController::class, 'webauthnRegisterOptions']);
+    Route::post('2fa/webauthn/register-verify', [AuthController::class, 'webauthnRegisterVerify']);
+    Route::post('2fa/webauthn/login-options', [AuthController::class, 'webauthnLoginOptions']);
+    Route::post('2fa/webauthn/login-verify', [AuthController::class, 'webauthnLoginVerify']);
+    Route::post('2fa/totp/setup', [AuthController::class, 'totpSetup']);
+    Route::post('2fa/totp/verify', [AuthController::class, 'totpVerify']);
     Route::middleware('auth:api,docente,estudiante')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('refresh', [AuthController::class, 'refresh']);
@@ -372,6 +381,38 @@ Route::prefix('vin')->group(function () {
         Route::get('getEstudiantesIndProyectosVinculacion/{id}', [Invi_proyectosController::class, 'getEstIndvProyectosVinculacion']);
         Route::get('getResponsablesIndInfo/{id}', [Invi_responsableController::class, 'getResponsablesIndInfo']);
         Route::get('getdirectvin', [Invi_equipo_departController::class, 'getDirectorInfo']);
+
+        /**
+         * Plantillas
+         */
+        Route::get('plantillas-formatos', [PlantillaFormatoController::class, 'index']);
+        Route::get('plantillas-formatos/catalogos', [PlantillaFormatoController::class, 'catalogos']);
+        Route::get('plantillas-formatos/{id}', [PlantillaFormatoController::class, 'show']);
+        Route::post('plantillas-formatos', [PlantillaFormatoController::class, 'store']);
+        Route::put('plantillas-formatos/{id}', [PlantillaFormatoController::class, 'update']);
+        Route::post('plantillas-formatos/{id}/asignar-proyectos', [PlantillaFormatoController::class, 'asignarProyectosConvocatoria']);
+
+        Route::match(['put', 'post', 'delete'], 'inhabilitar_formato/{id}', [PlantillaFormatoController::class, 'inhabilitar']);
+        Route::match(['put', 'post'], 'habilitar_formato/{id}', [PlantillaFormatoController::class, 'habilitar']);
+
+        /**
+         * Seguimiento
+         */
+        Route::get('seguimiento/catalogos', [SeguimientoProyectosController::class, 'catalogos']);
+        Route::get('seguimiento/proyectos', [SeguimientoProyectosController::class, 'proyectosConAvance']);
+        Route::post('seguimiento/habilitar-informe', [SeguimientoProyectosController::class, 'habilitarInforme']);
+        Route::get('seguimiento/bandeja-revision', [SeguimientoProyectosController::class, 'bandejaRevision']);
+        Route::get('seguimiento/informes/{idHabilitacion}', [SeguimientoProyectosController::class, 'detalleInforme']);
+        Route::post('seguimiento/informes/{idHabilitacion}/revisar', [SeguimientoProyectosController::class, 'revisarInforme']);
+        /**
+         * Informes
+         */
+        Route::get('docente/proyectos/{proyectId}/habilitaciones', [DocenteInformesController::class, 'informesPorProyecto']);
+        Route::get('docente/habilitaciones/{idHabilitacion}/formulario', [DocenteInformesController::class, 'cargarFormulario']);
+        Route::post('docente/habilitaciones/{idHabilitacion}/guardar', [DocenteInformesController::class, 'guardarLlenado']);
+        Route::get('docente/habilitaciones/{idHabilitacion}/generar-pdf', [DocenteInformesController::class, 'generarPdfOficial']);
+        Route::post('docente/habilitaciones/{idHabilitacion}/subir-firmado', [DocenteInformesController::class, 'subirPdfFirmado']);
+        Route::get('docente/habilitaciones/{idHabilitacion}/descargar-firmado', [DocenteInformesController::class, 'descargarPdfFirmado']);
     });
 }); 
 
