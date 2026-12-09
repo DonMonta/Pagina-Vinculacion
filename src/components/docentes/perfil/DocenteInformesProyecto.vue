@@ -58,7 +58,7 @@
         </div>
       </div>
 
-      <!-- SECCIÓN INFERIOR (Proyectos de Vinculación e Informes) -->
+      <!-- SECCIÓN INFERIOR (Proyectos e Informes) -->
       <div class="p-5 mb-6 border border-gray-200 rounded-2xl dark:border-gray-800 lg:p-6 bg-white dark:bg-gray-900">
         <div class="w-full">
           <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
@@ -68,7 +68,6 @@
             Solo el Director(a) del proyecto puede llenar informes, corregir observaciones, generar PDF aprobados y subir documentos firmados.
           </p>
 
-          <!-- ESTADO VACÍO -->
           <div
             v-if="proyectos.length === 0"
             class="flex flex-col items-center justify-center py-10 px-4 bg-gray-50 border-2 border-dashed border-gray-200 rounded-xl dark:bg-gray-800/50 dark:border-gray-700"
@@ -79,7 +78,6 @@
             </p>
           </div>
 
-          <!-- TARJETAS DE PROYECTOS -->
           <div v-else class="space-y-6">
             <div
               v-for="proyecto in proyectos"
@@ -106,14 +104,12 @@
                       Rol: {{ proyecto.funcion }} (Solo Lectura)
                     </span>
                   </div>
-
                   <h5 class="text-base font-bold leading-snug text-gray-900 dark:text-white">
                     {{ proyecto.proyect_titulo }}
                   </h5>
                 </div>
               </div>
 
-              <!-- Aviso si NO es Director -->
               <div
                 v-if="!esDirector(proyecto.funcion)"
                 class="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300"
@@ -121,13 +117,11 @@
                 Tu función en este proyecto es <strong>{{ proyecto.funcion }}</strong>. Únicamente el <strong>Director(a)</strong> del proyecto tiene habilitada la opción para llenar informes, atender observaciones y subir PDF firmados.
               </div>
 
-              <!-- Listado de Informes Habilitados para este Proyecto -->
+              <!-- Listado de Informes Habilitados -->
               <div class="mt-5">
-                <div class="flex items-center justify-between mb-3">
-                  <h6 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Informes Habilitados y Entregas ({{ (proyecto.habilitaciones || []).length }})
-                  </h6>
-                </div>
+                <h6 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">
+                  Informes Habilitados y Entregas ({{ (proyecto.habilitaciones || []).length }})
+                </h6>
 
                 <div
                   v-if="!proyecto.habilitaciones || proyecto.habilitaciones.length === 0"
@@ -150,7 +144,6 @@
                     "
                   >
                     <div>
-                      <!-- Código, Periodo y Badge de Estado -->
                       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
                         <div class="flex items-center gap-2">
                           <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-green-600 text-white">
@@ -160,7 +153,6 @@
                             {{ nombreMes(hab.mes) }} {{ hab.anio || '' }}
                           </span>
                         </div>
-
                         <span
                           class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
                           :class="badgeEstado(hab.estado)"
@@ -173,7 +165,6 @@
                         {{ hab.nombre_formato }}
                       </h6>
 
-                      <!-- Barra de progreso de llenado -->
                       <div class="mt-2.5">
                         <div class="flex justify-between text-[11px] mb-1">
                           <span class="text-gray-500">Avance de llenado</span>
@@ -192,7 +183,6 @@
                         Fecha límite: <strong class="text-gray-700 dark:text-gray-200">{{ hab.fecha_limite }}</strong>
                       </p>
 
-                      <!-- Indicaciones iniciales -->
                       <p
                         v-if="hab.indicaciones_habilitacion"
                         class="mt-2 text-[11px] text-gray-600 dark:text-gray-300 bg-white/80 dark:bg-gray-800 p-2 rounded-lg border border-gray-100 dark:border-gray-700"
@@ -200,20 +190,14 @@
                         <strong>Indicaciones:</strong> {{ hab.indicaciones_habilitacion }}
                       </p>
 
-                      <!-- ALERTA EN TIEMPO REAL SI FUE DEVUELTO CON OBSERVACIONES -->
                       <div
                         v-if="hab.estado === 'DEVUELTO_OBSERVACIONES' && hab.observaciones_revision"
                         class="mt-3 p-3 rounded-xl bg-amber-100/90 border border-amber-300 text-amber-900 dark:bg-amber-950/60 dark:border-amber-700 dark:text-amber-200"
                       >
-                        <p class="text-xs font-bold flex items-center gap-1.5">
-                          <span>⚠ Observaciones de Revisión (Debe corregir):</span>
-                        </p>
-                        <p class="text-xs mt-1 whitespace-pre-line">
-                          {{ hab.observaciones_revision }}
-                        </p>
+                        <p class="text-xs font-bold">⚠ Observaciones de Revisión (Debe corregir):</p>
+                        <p class="text-xs mt-1 whitespace-pre-line">{{ hab.observaciones_revision }}</p>
                       </div>
 
-                      <!-- Mensaje de Aprobación sin Observaciones -->
                       <div
                         v-if="hab.estado === 'LISTO_IMPRIMIR' || hab.estado === 'FIRMADO'"
                         class="mt-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
@@ -227,7 +211,6 @@
                       v-if="esDirector(proyecto.funcion)"
                       class="mt-4 pt-3 border-t border-gray-200/80 dark:border-gray-700 flex flex-wrap items-center gap-2"
                     >
-                      <!-- 1. Botón Llenar o Corregir (si está HABILITADO o DEVUELTO_OBSERVACIONES) -->
                       <button
                         v-if="hab.puede_llenar"
                         type="button"
@@ -242,7 +225,6 @@
                         {{ hab.estado === 'DEVUELTO_OBSERVACIONES' ? 'Corregir Observaciones' : 'Llenar Informe' }}
                       </button>
 
-                      <!-- 2. Botón Ver Contenido (si ya está entregado o cerrado) -->
                       <button
                         v-else
                         type="button"
@@ -252,7 +234,6 @@
                         Ver Contenido
                       </button>
 
-                      <!-- 3. Botón Generar PDF (SOLO si está LISTO_IMPRIMIR o FIRMADO) -->
                       <button
                         v-if="hab.puede_generar_pdf"
                         type="button"
@@ -263,7 +244,6 @@
                         {{ descargando[`pdf_${hab.id_habilitacion}`] ? 'Generando PDF...' : 'Generar PDF Oficial' }}
                       </button>
 
-                      <!-- 4. Botón Subir PDF Firmado (SOLO si está LISTO_IMPRIMIR o FIRMADO) -->
                       <button
                         v-if="hab.puede_subir_firmado"
                         type="button"
@@ -273,7 +253,6 @@
                         {{ hab.tiene_pdf_firmado ? 'Actualizar PDF Firmado' : 'Subir PDF Firmado' }}
                       </button>
 
-                      <!-- 5. Descargar PDF Firmado ya subido -->
                       <button
                         v-if="hab.tiene_pdf_firmado"
                         type="button"
@@ -299,12 +278,12 @@
       <template #body>
         <div
           v-if="formularioData"
-          class="relative w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800"
+          class="relative w-full max-w-6xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-5"
         >
           <!-- Cabecera Modal -->
           <div class="flex items-start justify-between pb-4 border-b border-gray-100 dark:border-gray-800">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-green-600 text-white">
                   {{ formularioData.habilitacion.plantilla?.codigo_formato }}
                 </span>
@@ -314,12 +293,16 @@
                 >
                   {{ textoEstado(formularioData.habilitacion.estado) }}
                 </span>
+                <span class="px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 text-xs font-semibold">
+                  Programa: {{ formularioData.catalogos_proyecto?.programa_nombre }}
+                </span>
               </div>
               <h3 class="text-base font-bold text-gray-800 dark:text-white mt-1.5">
                 {{ formularioData.habilitacion.plantilla?.nombre_formato }}
               </h3>
               <p class="text-xs text-gray-500">
-                Fecha límite de entrega: <strong>{{ formatearFechaHora(formularioData.habilitacion.fecha_limite) }}</strong>
+                Director(a): <strong>{{ formularioData.catalogos_proyecto?.director_nombre }}</strong> |
+                Fecha límite: <strong>{{ formatearFechaHora(formularioData.habilitacion.fecha_limite) }}</strong>
               </p>
             </div>
 
@@ -332,7 +315,7 @@
             </button>
           </div>
 
-          <!-- Alerta de Observaciones dentro del Formulario para corregir guiándose -->
+          <!-- Alerta de Observaciones -->
           <div
             v-if="formularioData.habilitacion.estado === 'DEVUELTO_OBSERVACIONES' && formularioData.habilitacion.observaciones_revision"
             class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-200"
@@ -341,7 +324,7 @@
             <p class="text-xs mt-1 whitespace-pre-line">{{ formularioData.habilitacion.observaciones_revision }}</p>
           </div>
 
-          <!-- Pestañas del Formulario (Campos Generales + Matrices Operativas requeridas) -->
+          <!-- Pestañas -->
           <div class="flex flex-wrap gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
             <button
               type="button"
@@ -357,7 +340,6 @@
             </button>
 
             <button
-              v-if="requiereTabla('invi_informe_actividades_seguimiento')"
               type="button"
               @click="tabFormulario = 'actividades'"
               :class="[
@@ -367,39 +349,23 @@
                   : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
               ]"
             >
-              Actividades Ejecutadas ({{ matricesForm.actividades_seguimiento.length }})
+              2. Componentes, Actividades y Subactividades ({{ matricesForm.actividades_seguimiento.length }})
             </button>
 
             <button
-              v-if="requiereTabla('invi_informe_actividades_docentes')"
               type="button"
-              @click="tabFormulario = 'docentes'"
+              @click="tabFormulario = 'participantes'"
               :class="[
                 'px-3.5 py-1.5 rounded-lg text-xs font-semibold',
-                tabFormulario === 'docentes'
+                tabFormulario === 'participantes'
                   ? 'bg-green-600 text-white'
                   : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
               ]"
             >
-              Actividades Docentes ({{ matricesForm.actividades_docentes.length }})
+              3. Docentes y Estudiantes ({{ docentesSeleccionadosCount + matricesForm.asistencia_estudiantes.length }})
             </button>
 
             <button
-              v-if="requiereTabla('invi_informe_asistencia_estudiantes')"
-              type="button"
-              @click="tabFormulario = 'estudiantes'"
-              :class="[
-                'px-3.5 py-1.5 rounded-lg text-xs font-semibold',
-                tabFormulario === 'estudiantes'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-              ]"
-            >
-              Asistencia Estudiantes ({{ matricesForm.asistencia_estudiantes.length }})
-            </button>
-
-            <button
-              v-if="requiereTabla('invi_informe_beneficiarios')"
               type="button"
               @click="tabFormulario = 'beneficiarios'"
               :class="[
@@ -409,7 +375,7 @@
                   : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
               ]"
             >
-              Beneficiarios ({{ matricesForm.beneficiarios.length }})
+              4. Beneficiarios ({{ matricesForm.beneficiarios.length }})
             </button>
 
             <button
@@ -423,11 +389,13 @@
                   : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
               ]"
             >
-              Evidencias Fotográficas ({{ matricesForm.evidencias.length }})
+              5. Evidencias Fotográficas ({{ matricesForm.evidencias.length + fotosNuevas.length }})
             </button>
           </div>
 
-          <!-- TAB 1: CAMPOS DINÁMICOS (SISTEMA Y MANUAL) -->
+          <!-- =============================================================== -->
+          <!-- TAB 1: CAMPOS DINÁMICOS                                         -->
+          <!-- =============================================================== -->
           <div v-show="tabFormulario === 'campos'" class="space-y-4">
             <div
               v-for="campo in formularioData.campos"
@@ -444,10 +412,9 @@
                 </span>
               </div>
 
-              <!-- Si es SISTEMA -->
               <template v-if="campo.tipo_origen === 'SISTEMA'">
                 <p v-if="campo.columna_origen === '*'" class="text-xs text-indigo-600 dark:text-indigo-400">
-                  Este bloque se alimenta automáticamente desde la pestaña correspondiente de este formulario.
+                  Este bloque se alimenta automáticamente desde las pestañas de matrices de este formulario.
                 </p>
                 <div
                   v-else
@@ -457,7 +424,6 @@
                 </div>
               </template>
 
-              <!-- Si es MANUAL -->
               <template v-else>
                 <input
                   v-if="['text', 'number', 'date'].includes(campo.tipo_dato_input)"
@@ -478,144 +444,1163 @@
             </div>
           </div>
 
-          <!-- TAB 2: ACTIVIDADES EJECUTADAS -->
-          <div v-show="tabFormulario === 'actividades'" class="space-y-3">
-            <div class="flex justify-between items-center">
-              <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">Registro de Actividades Ejecutadas</p>
-              <button
-                v-if="!formularioData.solo_lectura"
-                type="button"
-                @click="agregarFilaActividad"
-                class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold"
-              >
-                + Agregar Fila
-              </button>
-            </div>
-
-            <div
-              v-for="(fila, idx) in matricesForm.actividades_seguimiento"
-              :key="idx"
-              class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
-            >
-              <div class="md:col-span-4">
-                <label class="block text-[11px] text-gray-500 mb-1">Actividad del Proyecto</label>
+          <!-- =============================================================== -->
+          <!-- TAB 2: ACTIVIDADES Y SUBACTIVIDADES JERÁRQUICAS                 -->
+          <!-- =============================================================== -->
+          <div v-show="tabFormulario === 'actividades'" class="space-y-4">
+            <!-- Barra superior: Filtro/Carga por Año + Botones Intuitivos -->
+            <div class="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <label class="text-xs font-bold text-gray-700 dark:text-gray-200">
+                  Año del Proyecto:
+                </label>
                 <select
-                  v-model="fila.actividad_id"
-                  :disabled="formularioData.solo_lectura"
-                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  v-model="anioSeleccionado"
+                  class="h-9 rounded-xl border border-gray-300 bg-white px-3 text-xs font-semibold dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                 >
-                  <option value="">Seleccione actividad...</option>
+                  <option value="">Todos los años ({{ formularioData.catalogos_proyecto.actividades.length }} act.)</option>
                   <option
-                    v-for="act in formularioData.catalogos_proyecto.actividades"
-                    :key="act.actividad_id"
-                    :value="act.actividad_id"
+                    v-for="anio in formularioData.catalogos_proyecto.anios_actividades"
+                    :key="anio"
+                    :value="anio"
                   >
-                    {{ act.act_nombre }}
+                    {{ anio }}
                   </option>
                 </select>
-              </div>
-              <div class="md:col-span-2">
-                <label class="block text-[11px] text-gray-500 mb-1">Horas</label>
-                <input
-                  v-model="fila.horas_ejecutadas"
-                  type="number"
-                  step="0.5"
-                  :disabled="formularioData.solo_lectura"
-                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                />
-              </div>
-              <div class="md:col-span-2">
-                <label class="block text-[11px] text-gray-500 mb-1">Avance (%)</label>
-                <input
-                  v-model="fila.porcentaje_avance"
-                  type="number"
-                  max="100"
-                  :disabled="formularioData.solo_lectura"
-                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                />
-              </div>
-              <div class="md:col-span-3">
-                <label class="block text-[11px] text-gray-500 mb-1">Descripción / Logro</label>
-                <input
-                  v-model="fila.descripcion_ejecucion"
-                  type="text"
-                  :disabled="formularioData.solo_lectura"
-                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                />
-              </div>
-              <div class="md:col-span-1 text-right">
+
                 <button
-                  v-if="!formularioData.solo_lectura"
+                  v-if="!formularioData.solo_lectura && actividadesFiltradasPorAnio.length > 0"
                   type="button"
-                  @click="matricesForm.actividades_seguimiento.splice(idx, 1)"
-                  class="px-2 py-1.5 rounded bg-red-100 text-red-600 text-xs"
+                  @click="cargarActividadesPorAnio"
+                  class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm"
                 >
-                  ✕
+                  Cargar Planificadas {{ anioSeleccionado ? `(${anioSeleccionado})` : '(Todas)' }}
                 </button>
+              </div>
+
+              <div v-if="!formularioData.solo_lectura" class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  @click="agregarFilaActividad('ACTIVIDAD')"
+                  class="h-9 px-3.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold"
+                >
+                  + Agregar Actividad
+                </button>
+                <button
+                  type="button"
+                  @click="agregarFilaActividad('SUBACTIVIDAD')"
+                  class="h-9 px-3.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800 text-xs font-semibold"
+                >
+                  + Seleccionar Subactividad Existente
+                </button>
+                <button
+                  type="button"
+                  @click="abrirModalSubactividad(null, null, true)"
+                  class="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                >
+                  + Crear Nueva Subactividad
+                </button>
+              </div>
+            </div>
+
+            <!-- Estado vacío -->
+            <div
+              v-if="matricesForm.actividades_seguimiento.length === 0"
+              class="p-8 text-center rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700 space-y-2"
+            >
+              <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Aún no hay actividades o subactividades cargadas en este informe.
+              </p>
+              <p class="text-[11px] text-gray-500">
+                Selecciona el año arriba y pulsa <strong>"Cargar Planificadas"</strong>, o usa <strong>"+ Agregar Actividad"</strong> / <strong>"+ Crear Nueva Subactividad"</strong>.
+              </p>
+            </div>
+
+            <!-- LISTADO AGRUPADO JERÁRQUICAMENTE: COMPONENTE -> ACTIVIDAD PRINCIPAL -> SUBACTIVIDADES DEBAJO -->
+            <div v-else class="space-y-5">
+              <div
+                v-for="(grupo, gIdx) in gruposPorComponente"
+                :key="gIdx"
+                class="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-900 shadow-sm"
+              >
+                <!-- Cabecera del Componente / Objetivo -->
+                <div class="px-4 py-3 bg-slate-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs text-gray-800 dark:text-gray-100">
+                    <span class="px-2 py-0.5 rounded bg-slate-700 text-white font-bold text-[10px] uppercase mr-2">
+                      Componente / Objetivo
+                    </span>
+                    <span class="font-semibold">{{ grupo.titulo }}</span>
+                  </div>
+                  <span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                    {{ grupo.totalItems }} registro(s)
+                  </span>
+                </div>
+
+                <!-- Bloques por Actividad dentro del Componente -->
+                <div class="p-4 space-y-4">
+                  <div
+                    v-for="bloque in grupo.bloquesActividad"
+                    :key="bloque.key"
+                    class="space-y-2.5"
+                  >
+                    <!-- Cada ítem ordenado: Actividad Principal primero, Subactividades debajo -->
+                    <div
+                      v-for="item in bloque.items"
+                      :key="item.idx"
+                      class="p-4 rounded-xl border transition-all space-y-3"
+                      :class="
+                        item.fila.es_subactividad
+                          ? 'ml-0 md:ml-10 border-l-4 border-l-indigo-500 border-gray-200 dark:border-gray-700 bg-indigo-50/20 dark:bg-indigo-950/15'
+                          : 'border-l-4 border-l-green-600 border-gray-200 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-800/30'
+                      "
+                    >
+                      <!-- Barra superior de la fila -->
+                      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-200/70 dark:border-gray-700">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span
+                            class="px-2.5 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wide"
+                            :class="
+                              item.fila.es_subactividad
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-green-600 text-white'
+                            "
+                          >
+                            {{ item.fila.es_subactividad ? '↳ Subactividad' : 'Actividad Principal' }}
+                          </span>
+
+                          <span
+                            v-if="obtenerActividadObj(item.fila.id_actividades)?.anio_actividad"
+                            class="px-2 py-0.5 rounded bg-gray-200/80 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-[10px] font-semibold"
+                          >
+                            Año: {{ obtenerActividadObj(item.fila.id_actividades).anio_actividad }}
+                          </span>
+
+                          <span
+                            class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                            :class="badgeCumplimiento(item.fila.estado_cumplimiento)"
+                          >
+                            {{ item.fila.estado_cumplimiento.replace('_', ' ') }}
+                          </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                          <!-- Botón directo en la Actividad Principal para crear una Subactividad debajo de ella -->
+                          <button
+                            v-if="!item.fila.es_subactividad && item.fila.id_actividades && !formularioData.solo_lectura"
+                            type="button"
+                            @click="abrirModalSubactividad(item.fila.id_actividades, null, true)"
+                            class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800 text-xs font-semibold"
+                          >
+                            + Subactividad
+                          </button>
+
+                          <button
+                            v-if="!formularioData.solo_lectura"
+                            type="button"
+                            @click="matricesForm.actividades_seguimiento.splice(item.idx, 1)"
+                            class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 text-xs font-semibold"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Selectores: Actividad Principal o (Actividad Padre + Subactividad) -->
+                      <div v-if="!item.fila.es_subactividad">
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                          Actividad Planificada *
+                        </label>
+                        <select
+                          v-model="item.fila.id_actividades"
+                          @change="item.fila.id_subactividad = null"
+                          :disabled="formularioData.solo_lectura"
+                          class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value="">Seleccione actividad...</option>
+                          <option
+                            v-for="act in actividadesFiltradasPorAnio"
+                            :key="act.id_actividades"
+                            :value="act.id_actividades"
+                          >
+                            {{ act.nom_actividad || `Actividad #${act.id_actividades}` }} ({{ act.horas || 0 }}h)
+                          </option>
+                        </select>
+                      </div>
+
+                      <div v-else class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div class="md:col-span-6">
+                          <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                            1. Actividad Padre *
+                          </label>
+                          <select
+                            v-model="item.fila.id_actividades"
+                            @change="item.fila.id_subactividad = null"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          >
+                            <option value="">Seleccione actividad padre...</option>
+                            <option
+                              v-for="act in actividadesFiltradasPorAnio"
+                              :key="act.id_actividades"
+                              :value="act.id_actividades"
+                            >
+                              {{ act.nom_actividad || `Actividad #${act.id_actividades}` }} (Máx. {{ act.horas || 0 }}h)
+                            </option>
+                          </select>
+                        </div>
+
+                        <div class="md:col-span-6">
+                          <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                              2. Subactividad *
+                            </label>
+                            <button
+                              v-if="!formularioData.solo_lectura"
+                              type="button"
+                              @click="abrirModalSubactividad(item.fila.id_actividades || null, item.fila, false)"
+                              class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                            >
+                              + Crear Nueva Subactividad
+                            </button>
+                          </div>
+                          <select
+                            v-model="item.fila.id_subactividad"
+                            :disabled="formularioData.solo_lectura || !item.fila.id_actividades"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          >
+                            <option :value="null">Seleccione subactividad...</option>
+                            <option
+                              v-for="sub in obtenerSubactividadesDe(item.fila.id_actividades)"
+                              :key="sub.id_subactividad"
+                              :value="sub.id_subactividad"
+                            >
+                              {{ sub.nom_sub_actv }} ({{ sub.horas || 0 }}h)
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <!-- Resumen de Tiempo Planificado -->
+                      <div
+                        v-if="item.fila.id_actividades && (!item.fila.es_subactividad || item.fila.id_subactividad)"
+                        class="px-3 py-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 flex flex-wrap items-center justify-between gap-4 text-xs"
+                      >
+                        <span class="font-bold text-blue-800 dark:text-blue-300 uppercase text-[10px]">
+                          Tiempo Planificado:
+                        </span>
+                        <div class="flex flex-wrap items-center gap-5 text-gray-800 dark:text-gray-200">
+                          <span><strong>Desde:</strong> {{ obtenerPlanificado(item.fila).desde || 'S/F' }}</span>
+                          <span><strong>Hasta:</strong> {{ obtenerPlanificado(item.fila).hasta || 'S/F' }}</span>
+                          <span><strong>Horas:</strong> {{ obtenerPlanificado(item.fila).horas ?? 0 }} hrs</span>
+                        </div>
+                      </div>
+
+                      <!-- Tiempo Real + Presupuesto Real -->
+                      <div class="grid grid-cols-2 md:grid-cols-6 gap-2.5">
+                        <div>
+                          <label class="block text-[11px] text-gray-500 mb-1">Real Desde</label>
+                          <input
+                            v-model="item.fila.fecha_inicio_real"
+                            type="date"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-gray-500 mb-1">Real Hasta</label>
+                          <input
+                            v-model="item.fila.fecha_fin_real"
+                            type="date"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-gray-500 mb-1"># Horas Reales</label>
+                          <input
+                            v-model.number="item.fila.horas_ejecutadas"
+                            type="number"
+                            min="0"
+                            step="1"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-gray-500 mb-1">Real UTLVTE ($)</label>
+                          <input
+                            v-model.number="item.fila.presupuesto_real_utlvte"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-gray-500 mb-1">Real Benef. ($)</label>
+                          <input
+                            v-model.number="item.fila.presupuesto_real_beneficiario"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Total Real USD</label>
+                          <div class="h-9 flex items-center px-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                            ${{ ((Number(item.fila.presupuesto_real_utlvte) || 0) + (Number(item.fila.presupuesto_real_beneficiario) || 0)).toFixed(2) }}
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Cumplimiento y Observaciones -->
+                      <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                        <div class="md:col-span-4">
+                          <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                            Estado de Cumplimiento *
+                          </label>
+                          <select
+                            v-model="item.fila.estado_cumplimiento"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          >
+                            <option value="EN_PROCESO">EN PROCESO</option>
+                            <option value="CONCLUIDA">CONCLUIDA</option>
+                            <option value="NO_CONCLUIDA">NO CONCLUIDA</option>
+                            <option value="REPROGRAMADA">REPROGRAMADA</option>
+                          </select>
+                        </div>
+
+                        <div class="md:col-span-2">
+                          <label class="block text-[11px] text-gray-500 mb-1">% Avance</label>
+                          <input
+                            v-model.number="item.fila.porcentaje_cumplimiento"
+                            type="number"
+                            min="0"
+                            max="100"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+
+                        <div class="md:col-span-6">
+                          <label class="block text-[11px] text-gray-500 mb-1">Observaciones / Logro</label>
+                          <input
+                            v-model="item.fila.observaciones"
+                            type="text"
+                            :disabled="formularioData.solo_lectura"
+                            placeholder="Detalle del cumplimiento..."
+                            class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- TAB 3: BENEFICIARIOS -->
-          <div v-show="tabFormulario === 'beneficiarios'" class="space-y-3">
-            <div class="flex justify-between items-center">
-              <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">Registro de Beneficiarios</p>
+          <!-- =============================================================== -->
+          <!-- TAB 3: DOCENTES Y ESTUDIANTES PARTICIPANTES                     -->
+          <!-- =============================================================== -->
+          <div v-show="tabFormulario === 'participantes'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- COLUMNA IZQUIERDA (6 cols): DOCENTES DEL PROYECTO -->
+            <div class="lg:col-span-6 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-gray-800 dark:text-white">
+                    Docentes Participantes del Proyecto
+                  </h5>
+                  <p class="text-[11px] text-gray-500">
+                    Marca los docentes participantes. Si el formato detalla actividades semanales por docente, añade una o varias actividades/subactividades.
+                  </p>
+                </div>
+                <button
+                  v-if="!formularioData.solo_lectura"
+                  type="button"
+                  @click="seleccionarTodosDocentes"
+                  class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-semibold hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 shrink-0"
+                >
+                  Marcar Todos
+                </button>
+              </div>
+
+              <div class="space-y-3 max-h-[32rem] overflow-y-auto pr-1">
+                <div
+                  v-for="doc in formularioData.catalogos_proyecto.docentes_proyecto"
+                  :key="doc.ciinfper_doc"
+                  class="p-3.5 rounded-xl border transition-colors space-y-3"
+                  :class="
+                    estaDocenteSeleccionado(doc.ciinfper_doc)
+                      ? 'border-green-400 bg-green-50/30 dark:border-green-700 dark:bg-green-950/20'
+                      : 'border-gray-200 dark:border-gray-700'
+                  "
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        :checked="estaDocenteSeleccionado(doc.ciinfper_doc)"
+                        :disabled="formularioData.solo_lectura"
+                        @change="toggleDocenteParticipante(doc)"
+                        class="rounded text-green-600"
+                      />
+                      <div>
+                        <p class="text-xs font-bold text-gray-800 dark:text-gray-200">
+                          {{ doc.nombre_completo }}
+                        </p>
+                        <p class="text-[10px] text-gray-500">
+                          CI: {{ doc.ciinfper_doc }} • {{ doc.nombre_funcion || 'Docente' }}
+                        </p>
+                      </div>
+                    </label>
+
+                    <button
+                      v-if="estaDocenteSeleccionado(doc.ciinfper_doc) && !formularioData.solo_lectura"
+                      type="button"
+                      @click="agregarAsignacionDocente(doc.ciinfper_doc)"
+                      class="px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-semibold"
+                    >
+                      + Asignar Actividad / Subactividad
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="estaDocenteSeleccionado(doc.ciinfper_doc) && obtenerAsignacionesDocente(doc.ciinfper_doc).length > 0"
+                    class="pl-4 border-l-2 border-green-400 space-y-2.5"
+                  >
+                    <div
+                      v-for="(asig, aIdx) in obtenerAsignacionesDocente(doc.ciinfper_doc)"
+                      :key="aIdx"
+                      class="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 space-y-2"
+                    >
+                      <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase text-green-700 dark:text-green-400">
+                          Asignación #{{ aIdx + 1 }}
+                        </span>
+                        <button
+                          v-if="!formularioData.solo_lectura"
+                          type="button"
+                          @click="eliminarAsignacionDocente(doc.ciinfper_doc, aIdx)"
+                          class="text-xs text-red-500 hover:text-red-700 font-semibold"
+                        >
+                          ✕ Quitar
+                        </button>
+                      </div>
+
+                      <div>
+                        <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                          1. Actividad *
+                        </label>
+                        <select
+                          v-model="asig.id_actividades"
+                          @change="onCambioActividadDocente(asig)"
+                          :disabled="formularioData.solo_lectura"
+                          class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        >
+                          <option :value="null">Seleccione actividad...</option>
+                          <option
+                            v-for="act in actividadesFiltradasPorAnio"
+                            :key="act.id_actividades"
+                            :value="act.id_actividades"
+                          >
+                            {{ act.nom_actividad }}
+                          </option>
+                        </select>
+                      </div>
+
+                      <div v-if="asig.id_actividades">
+                        <div class="flex items-center justify-between mb-0.5">
+                          <label class="block text-[10px] font-semibold text-gray-600 dark:text-gray-400">
+                            2. Subactividad *
+                          </label>
+                          <button
+                            v-if="!formularioData.solo_lectura"
+                            type="button"
+                            @click="abrirModalSubactividad(asig.id_actividades, asig, false)"
+                            class="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                          >
+                            + Crear Subactividad
+                          </button>
+                        </div>
+                        <select
+                          v-model="asig.id_subactividad"
+                          @change="onCambioSubactividadDocente(asig)"
+                          :disabled="formularioData.solo_lectura"
+                          class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        >
+                          <option :value="null">Seleccione subactividad...</option>
+                          <option
+                            v-for="sub in obtenerSubactividadesDe(asig.id_actividades)"
+                            :key="sub.id_subactividad"
+                            :value="sub.id_subactividad"
+                          >
+                            {{ sub.nom_sub_actv }} ({{ sub.horas || 0 }}h)
+                          </option>
+                        </select>
+                      </div>
+
+                      <div v-if="asig.id_actividades" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div>
+                          <label class="block text-[10px] text-gray-500">Semana N° *</label>
+                          <input
+                            v-model.number="asig.numero_semana"
+                            type="number"
+                            min="1"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[10px] text-gray-500">Inicio *</label>
+                          <input
+                            v-model="asig.fecha_inicio"
+                            type="date"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-8 w-full rounded-lg border border-gray-300 bg-white px-1.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[10px] text-gray-500">Fin *</label>
+                          <input
+                            v-model="asig.fecha_fin"
+                            type="date"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-8 w-full rounded-lg border border-gray-300 bg-white px-1.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[10px] text-gray-500">Horas *</label>
+                          <input
+                            v-model.number="asig.numero_horas"
+                            type="number"
+                            min="0"
+                            :disabled="formularioData.solo_lectura"
+                            class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div v-if="asig.id_actividades">
+                        <input
+                          v-model="asig.observaciones"
+                          type="text"
+                          placeholder="Observaciones de ejecución del docente (opcional)..."
+                          :disabled="formularioData.solo_lectura"
+                          class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- COLUMNA DERECHA (6 cols): ESTUDIANTES PARTICIPANTES (invi_informe_asistencia_estudiantes) -->
+            <div class="lg:col-span-6 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-gray-800 dark:text-white">
+                    Estudiantes Participantes y Asistencia
+                  </h5>
+                  <p class="text-[11px] text-gray-500">
+                    Registra las horas asignadas, horas cumplidas, asistencia y estado de evaluación.
+                  </p>
+                </div>
+                <button
+                  v-if="!formularioData.solo_lectura && (formularioData.catalogos_proyecto.estudiantes_proyecto || []).length > 0"
+                  type="button"
+                  @click="precargarEstudiantesProyecto"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 shrink-0"
+                >
+                  Cargar del Proyecto
+                </button>
+              </div>
+
+              <div v-if="!formularioData.solo_lectura" class="relative">
+                <input
+                  v-model="busquedaEstudiante"
+                  @input="onBuscarEstudiantesInput"
+                  type="text"
+                  placeholder="Buscar estudiante matriculado por cédula, apellidos o nombres..."
+                  class="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                />
+
+                <div
+                  v-if="resultadosEstudiantes.length > 0"
+                  class="mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg divide-y divide-gray-100 dark:divide-gray-800"
+                >
+                  <div
+                    v-for="est in resultadosEstudiantes"
+                    :key="est.CIInfPer"
+                    class="p-2.5 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800"
+                  >
+                    <div>
+                      <p class="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                        {{ est.ApellInfPer }} {{ est.ApellMatInfPer }} {{ est.NombInfPer }}
+                      </p>
+                      <p class="text-[10px] text-gray-500">
+                        CI: {{ est.CIInfPer }} • {{ est.siglas }} - {{ est.NombCarr }} (Nivel {{ est.nivel }})
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="agregarEstudianteParticipante(est)"
+                      class="px-2.5 py-1 rounded-lg bg-green-600 text-white text-[11px] font-semibold hover:bg-green-700"
+                    >
+                      + Añadir
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-3 max-h-[30rem] overflow-y-auto pr-1">
+                <div
+                  v-if="matricesForm.asistencia_estudiantes.length === 0"
+                  class="p-4 text-center text-xs text-gray-400 border border-dashed border-gray-200 dark:border-gray-700 rounded-xl"
+                >
+                  Aún no has añadido estudiantes participantes a este informe.
+                </div>
+
+                <div
+                  v-for="(est, idx) in matricesForm.asistencia_estudiantes"
+                  :key="est.CIInfPer"
+                  class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-800/30 space-y-2.5"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-xs font-bold text-gray-800 dark:text-gray-200">
+                        {{ idx + 1 }}. {{ est.nombre_completo || `${est.ApellInfPer || ''} ${est.ApellMatInfPer || ''} ${est.NombInfPer || ''}`.trim() || est.CIInfPer }}
+                      </p>
+                      <p class="text-[10px] text-gray-500">CI: {{ est.CIInfPer }}</p>
+                    </div>
+
+                    <button
+                      v-if="!formularioData.solo_lectura"
+                      type="button"
+                      @click="matricesForm.asistencia_estudiantes.splice(idx, 1)"
+                      class="px-2 py-0.5 rounded bg-red-100 text-red-600 text-xs font-semibold"
+                    >
+                      ✕ Quitar
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div>
+                      <label class="block text-[10px] text-gray-500 mb-0.5">Hrs Asignadas</label>
+                      <input
+                        v-model.number="est.horas_asignadas"
+                        type="number"
+                        min="0"
+                        :disabled="formularioData.solo_lectura"
+                        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-gray-500 mb-0.5">Hrs Cumplidas</label>
+                      <input
+                        v-model.number="est.horas_cumplidas"
+                        type="number"
+                        min="0"
+                        :disabled="formularioData.solo_lectura"
+                        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-gray-500 mb-0.5">Fecha Registro</label>
+                      <input
+                        v-model="est.fecha_registro"
+                        type="date"
+                        :disabled="formularioData.solo_lectura"
+                        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-1.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-gray-500 mb-0.5">Evaluación</label>
+                      <select
+                        v-model="est.estado_evaluacion"
+                        :disabled="formularioData.solo_lectura"
+                        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-1.5 text-xs font-semibold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      >
+                        <option value="EN_PROCESO">EN PROCESO</option>
+                        <option value="APRUEBA">APRUEBA</option>
+                        <option value="REPRUEBA">REPRUEBA</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <label class="sm:col-span-4 flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                      <input
+                        v-model="est.asistio_sesion"
+                        type="checkbox"
+                        :true-value="1"
+                        :false-value="0"
+                        :disabled="formularioData.solo_lectura"
+                        class="rounded text-green-600"
+                      />
+                      <span>Asistió a sesión</span>
+                    </label>
+                    <div class="sm:col-span-8">
+                      <input
+                        v-model="est.observaciones"
+                        type="text"
+                        maxlength="255"
+                        placeholder="Observaciones del estudiante..."
+                        :disabled="formularioData.solo_lectura"
+                        class="h-8 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 4: BENEFICIARIOS (invi_informe_beneficiarios)               -->
+          <!-- =============================================================== -->
+          <div v-show="tabFormulario === 'beneficiarios'" class="space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <p class="text-xs font-bold text-gray-800 dark:text-gray-200">
+                  Registro de Beneficiarios Directos e Indirectos
+                </p>
+                <p class="text-[11px] text-gray-500">
+                  Completa los datos demográficos, condición de discapacidad/movilidad y ubicación geográfica (Provincia, Cantón y Parroquia).
+                </p>
+              </div>
               <button
                 v-if="!formularioData.solo_lectura"
                 type="button"
                 @click="agregarFilaBeneficiario"
-                class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold"
+                class="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold"
               >
                 + Agregar Beneficiario
               </button>
             </div>
 
             <div
+              v-if="matricesForm.beneficiarios.length === 0"
+              class="p-6 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700 text-xs text-gray-500"
+            >
+              No hay beneficiarios registrados aún. Haz clic en "+ Agregar Beneficiario".
+            </div>
+
+            <div
               v-for="(ben, idx) in matricesForm.beneficiarios"
               :key="idx"
-              class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
+              class="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-800/30 space-y-3"
             >
-              <div class="md:col-span-2">
-                <label class="block text-[11px] text-gray-500 mb-1">Cédula</label>
-                <input v-model="ben.cedula" type="text" :disabled="formularioData.solo_lectura" class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
+              <div class="flex items-center justify-between pb-2 border-b border-gray-200/70 dark:border-gray-700">
+                <span class="text-xs font-bold text-green-700 dark:text-green-400">
+                  Beneficiario #{{ idx + 1 }}
+                </span>
+                <button
+                  v-if="!formularioData.solo_lectura"
+                  type="button"
+                  @click="matricesForm.beneficiarios.splice(idx, 1)"
+                  class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold"
+                >
+                  ✕ Eliminar
+                </button>
               </div>
-              <div class="md:col-span-4">
-                <label class="block text-[11px] text-gray-500 mb-1">Nombres y Apellidos</label>
-                <input v-model="ben.nombres_apellidos" type="text" :disabled="formularioData.solo_lectura" class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
+
+              <!-- Fila 1: Tipo, Cédula, Nombres y Apellidos, Sexo, Edad -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Tipo *</label>
+                  <select
+                    v-model="ben.tipo_beneficiario"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value="DIRECTO">DIRECTO</option>
+                    <option value="INDIRECTO">INDIRECTO</option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] text-gray-500 mb-1">Cédula Identidad</label>
+                  <input
+                    v-model="ben.cedula_identidad"
+                    type="text"
+                    maxlength="20"
+                    placeholder="0800000000"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                <div class="md:col-span-4">
+                  <label class="block text-[11px] text-gray-500 mb-1">Nombres y Apellidos</label>
+                  <input
+                    v-model="ben.nombres_apellidos"
+                    type="text"
+                    placeholder="Nombre completo del beneficiario"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] text-gray-500 mb-1">Sexo</label>
+                  <select
+                    v-model="ben.sexo"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value="MASCULINO">MASCULINO</option>
+                    <option value="FEMENINO">FEMENINO</option>
+                    <option value="OTRO">OTRO</option>
+                    <option value="NO_APLICA">NO APLICA</option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] text-gray-500 mb-1">Edad</label>
+                  <input
+                    v-model.number="ben.edad"
+                    type="number"
+                    min="0"
+                    max="120"
+                    placeholder="Años"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
               </div>
-              <div class="md:col-span-2">
-                <label class="block text-[11px] text-gray-500 mb-1">Sexo</label>
-                <select v-model="ben.sexo" :disabled="formularioData.solo_lectura" class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white">
-                  <option value="M">Masculino</option>
-                  <option value="F">Femenino</option>
-                </select>
+
+              <!-- Fila 2: Pueblo/Nacionalidad, Discapacidad, Grado Discapacidad, Movilidad Humana, Cantidad Personas -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                <div class="md:col-span-3">
+                  <label class="block text-[11px] text-gray-500 mb-1">Pueblo / Nacionalidad</label>
+                  <select
+                    v-model="ben.pueblo_nacionalidad"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value="MESTIZO">MESTIZO</option>
+                    <option value="AFROECUATORIANO">AFROECUATORIANO</option>
+                    <option value="INDÍGENA">INDÍGENA</option>
+                    <option value="MONTUBIO">MONTUBIO</option>
+                    <option value="BLANCO">BLANCO</option>
+                    <option value="OTRO">OTRO</option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-2 flex items-center h-9">
+                  <label class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input
+                      v-model="ben.tiene_discapacidad"
+                      type="checkbox"
+                      :true-value="1"
+                      :false-value="0"
+                      :disabled="formularioData.solo_lectura"
+                      class="rounded text-green-600"
+                    />
+                    <span>Discapacidad</span>
+                  </label>
+                </div>
+
+                <div class="md:col-span-3">
+                  <label class="block text-[11px] text-gray-500 mb-1">Tipo / Grado Discapacidad</label>
+                  <input
+                    v-model="ben.tipo_grado_discapacidad"
+                    type="text"
+                    placeholder="Ej. Física 40%"
+                    :disabled="formularioData.solo_lectura || !ben.tiene_discapacidad"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs disabled:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                <div class="md:col-span-2 flex items-center h-9">
+                  <label class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input
+                      v-model="ben.movilidad_humana"
+                      type="checkbox"
+                      :true-value="1"
+                      :false-value="0"
+                      :disabled="formularioData.solo_lectura"
+                      class="rounded text-green-600"
+                    />
+                    <span>Movilidad Humana</span>
+                  </label>
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Cant. Personas</label>
+                  <input
+                    v-model.number="ben.cantidad_personas"
+                    type="number"
+                    min="1"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
               </div>
-              <div class="md:col-span-3">
-                <label class="block text-[11px] text-gray-500 mb-1">Comunidad / Sector</label>
-                <input v-model="ben.comunidad_sector" type="text" :disabled="formularioData.solo_lectura" class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
+
+              <!-- Fila 3: Provincia -> Cantón -> Parroquia -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div class="md:col-span-4">
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Provincia</label>
+                  <select
+                    v-model="ben.id_provincia"
+                    @change="onCambioProvinciaBeneficiario(ben)"
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option :value="null">Seleccione provincia...</option>
+                    <option
+                      v-for="prov in formularioData.catalogos_proyecto.provincias"
+                      :key="prov.id_provincia"
+                      :value="prov.id_provincia"
+                    >
+                      {{ prov.detalle }}
+                    </option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-4">
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Cantón</label>
+                  <select
+                    v-model="ben.id_canton"
+                    @change="onCambioCantonBeneficiario(ben)"
+                    :disabled="formularioData.solo_lectura || !ben.id_provincia"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option :value="null">Seleccione cantón...</option>
+                    <option
+                      v-for="cant in obtenerCantonesPorProvincia(ben.id_provincia)"
+                      :key="cant.id_canton"
+                      :value="cant.id_canton"
+                    >
+                      {{ cant.detalle }}
+                    </option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-4">
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Parroquia</label>
+                  <select
+                    v-model="ben.idparroquia"
+                    :disabled="formularioData.solo_lectura || !ben.id_canton"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option :value="null">Seleccione parroquia...</option>
+                    <option
+                      v-for="parr in obtenerParroquiasPorCanton(ben.id_canton)"
+                      :key="parr.idparroquia"
+                      :value="parr.idparroquia"
+                    >
+                      {{ parr.parroquia }}
+                    </option>
+                  </select>
+                </div>
               </div>
-              <div class="md:col-span-1 text-right">
-                <button v-if="!formularioData.solo_lectura" type="button" @click="matricesForm.beneficiarios.splice(idx, 1)" class="px-2 py-1.5 rounded bg-red-100 text-red-600 text-xs">✕</button>
+
+              <!-- Fila 4: Grupo/Comunidad/Entidad y Beneficio Generado -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div class="md:col-span-5">
+                  <label class="block text-[11px] text-gray-500 mb-1">Grupo / Comunidad / Entidad</label>
+                  <input
+                    v-model="ben.grupo_comunidad_entidad"
+                    type="text"
+                    placeholder="Ej. Barrio 15 de Marzo / Asociación..."
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                <div class="md:col-span-7">
+                  <label class="block text-[11px] text-gray-500 mb-1">Beneficio Generado</label>
+                  <input
+                    v-model="ben.beneficio_generado"
+                    type="text"
+                    placeholder="Describa el beneficio recibido por la persona o comunidad..."
+                    :disabled="formularioData.solo_lectura"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- TAB 4: EVIDENCIAS FOTOGRÁFICAS -->
-          <div v-show="tabFormulario === 'evidencias'" class="space-y-3">
-            <div v-if="!formularioData.solo_lectura" class="p-3 rounded-xl border border-dashed border-gray-300 dark:border-gray-700">
-              <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Seleccionar fotografías con fecha impresa (JPG/PNG)
+          <!-- =============================================================== -->
+          <!-- TAB 5: EVIDENCIAS FOTOGRÁFICAS                                  -->
+          <!-- =============================================================== -->
+          <div v-show="tabFormulario === 'evidencias'" class="space-y-4">
+            <div
+              v-if="!formularioData.solo_lectura"
+              class="p-4 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30 space-y-2"
+            >
+              <label class="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                Adjuntar fotografías con fecha de impronta o documentos de respaldo (JPG, PNG, PDF)
               </label>
-              <input type="file" multiple accept="image/*" @change="onSeleccionarFotos" class="text-xs" />
+              <input
+                type="file"
+                multiple
+                accept="image/*,application/pdf,.doc,.docx"
+                @change="onSeleccionarFotos"
+                class="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-green-600 file:text-white hover:file:bg-green-700"
+              />
             </div>
 
-            <div v-for="(ev, idx) in matricesForm.evidencias" :key="idx" class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-between text-xs">
-              <span>{{ ev.pie_foto }} ({{ ev.fecha_evidencia }})</span>
-              <span class="text-emerald-600 font-semibold">Registrada</span>
+            <!-- Archivos Nuevos por Subir -->
+            <div v-if="fotosNuevas.length > 0" class="space-y-3">
+              <p class="text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                Nuevas evidencias listas para guardar ({{ fotosNuevas.length }}):
+              </p>
+
+              <div
+                v-for="(item, idx) in fotosNuevas"
+                :key="idx"
+                class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/30 dark:bg-indigo-950/20 space-y-2.5"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <img
+                      v-if="item.preview"
+                      :src="item.preview"
+                      alt="Vista previa"
+                      class="w-12 h-12 object-cover rounded-lg border border-gray-300"
+                    />
+                    <div>
+                      <p class="text-xs font-bold text-gray-800 dark:text-gray-200">{{ item.file.name }}</p>
+                      <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold">
+                        Pendiente de guardar
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    @click="quitarFotoNueva(idx)"
+                    class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold"
+                  >
+                    ✕ Quitar
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                  <div class="md:col-span-4">
+                    <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                      Fecha y Hora Impronta *
+                    </label>
+                    <input
+                      v-model="item.fecha_impronta_foto"
+                      type="datetime-local"
+                      required
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+
+                  <div class="md:col-span-5">
+                    <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                      Descripción / Pie de Foto
+                    </label>
+                    <input
+                      v-model="item.descripcion_pie_foto"
+                      type="text"
+                      maxlength="255"
+                      placeholder="Ej. Taller de capacitación con beneficiarios..."
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+
+                  <div class="md:col-span-3">
+                    <label class="block text-[11px] text-gray-500 mb-1">Coordenadas (Lat, Lng)</label>
+                    <div class="flex gap-1">
+                      <input
+                        v-model="item.coordenadas_lat_lng"
+                        type="text"
+                        maxlength="100"
+                        placeholder="0.9681, -79.6517"
+                        class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        @click="obtenerUbicacionEvidencia(item)"
+                        title="Capturar ubicación GPS actual"
+                        class="h-9 px-2.5 rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 text-xs font-semibold shrink-0"
+                      >
+                        GPS
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Evidencias ya Guardadas en Base de Datos -->
+            <div v-if="matricesForm.evidencias.length > 0" class="space-y-2.5">
+              <p class="text-xs font-bold text-gray-700 dark:text-gray-300">
+                Evidencias registradas ({{ matricesForm.evidencias.length }}):
+              </p>
+
+              <div
+                v-for="(ev, idx) in matricesForm.evidencias"
+                :key="ev.id || idx"
+                class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 space-y-2.5"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      {{ ev.tipo_archivo || 'IMAGEN' }}
+                    </span>
+                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                      {{ ev.ruta_archivo?.split('/').pop() }}
+                    </span>
+                  </div>
+                  <button
+                    v-if="!formularioData.solo_lectura"
+                    type="button"
+                    @click="matricesForm.evidencias.splice(idx, 1)"
+                    class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold"
+                  >
+                    ✕ Eliminar
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                  <div class="md:col-span-4">
+                    <label class="block text-[11px] text-gray-500 mb-1">Fecha y Hora Impronta *</label>
+                    <input
+                      v-model="ev.fecha_impronta_local"
+                      type="datetime-local"
+                      :disabled="formularioData.solo_lectura"
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs disabled:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+                  <div class="md:col-span-5">
+                    <label class="block text-[11px] text-gray-500 mb-1">Descripción / Pie de Foto</label>
+                    <input
+                      v-model="ev.descripcion_pie_foto"
+                      type="text"
+                      maxlength="255"
+                      :disabled="formularioData.solo_lectura"
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs disabled:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+                  <div class="md:col-span-3">
+                    <label class="block text-[11px] text-gray-500 mb-1">Coordenadas (Lat, Lng)</label>
+                    <input
+                      v-model="ev.coordenadas_lat_lng"
+                      type="text"
+                      maxlength="100"
+                      :disabled="formularioData.solo_lectura"
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs disabled:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- PIE DE MODAL: GUARDAR BORRADOR O ENTREGAR PARA REVISIÓN -->
+          <!-- PIE DE MODAL -->
           <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
@@ -650,11 +1635,142 @@
     </Modal>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 2: SUBIR PDF FIRMADO (SOLO SI ESTÁ LISTO_IMPRIMIR / FIRMADO)    -->
+    <!-- MODAL 2: CREAR NUEVA SUBACTIVIDAD (PASO 1: ACTIVIDAD, PASO 2: DATOS)  -->
+    <!-- ===================================================================== -->
+    <Modal v-if="modalSubactividadAbierto" @close="modalSubactividadAbierto = false">
+      <template #body>
+        <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-gray-800 dark:text-white">
+              Crear Nueva Subactividad
+            </h3>
+            <button
+              type="button"
+              @click="modalSubactividadAbierto = false"
+              class="text-gray-400 hover:text-gray-600 text-sm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="guardarNuevaSubactividad" class="space-y-3.5">
+            <!-- PASO 1: SELECCIONAR PRIMERO LA ACTIVIDAD PRINCIPAL -->
+            <div>
+              <label class="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
+                1. Seleccione la Actividad Principal <span class="text-red-500">*</span>
+              </label>
+              <select
+                v-model="formSubactividad.id_actividades"
+                @change="onSeleccionarActividadPadreModal"
+                required
+                class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              >
+                <option :value="null">-- Seleccione una actividad del proyecto --</option>
+                <option
+                  v-for="act in actividadesFiltradasPorAnio"
+                  :key="act.id_actividades"
+                  :value="act.id_actividades"
+                >
+                  {{ act.nom_actividad }} ({{ act.horas || 0 }}h)
+                </option>
+              </select>
+            </div>
+
+            <!-- Resumen de límites de la actividad seleccionada -->
+            <div
+              v-if="actividadPadreSeleccionada"
+              class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs space-y-1"
+            >
+              <p class="font-bold text-blue-900 dark:text-blue-200">
+                Límites permitidos para esta actividad:
+              </p>
+              <p class="text-blue-800 dark:text-blue-300">
+                Fechas: <strong>{{ actividadPadreSeleccionada.fecha_desde || 'S/F' }}</strong> al <strong>{{ actividadPadreSeleccionada.fecha_hasta || 'S/F' }}</strong>
+              </p>
+              <p class="text-blue-800 dark:text-blue-300">
+                Horas disponibles: <strong>{{ actividadPadreSeleccionada.horas_sub_disponibles }} hrs</strong> (de {{ actividadPadreSeleccionada.horas || 0 }} hrs totales)
+              </p>
+            </div>
+
+            <!-- PASO 2: DATOS DE LA SUBACTIVIDAD (Se habilita al elegir la actividad) -->
+            <div v-if="formSubactividad.id_actividades" class="space-y-3 pt-1">
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  2. Nombre de la Subactividad <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="formSubactividad.nom_sub_actv"
+                  type="text"
+                  required
+                  placeholder="Ej. 1.1.1 Socialización con la comunidad..."
+                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                />
+              </div>
+
+              <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Desde *</label>
+                  <input
+                    v-model="formSubactividad.fecha_desde"
+                    type="date"
+                    required
+                    :min="actividadPadreSeleccionada?.fecha_desde || undefined"
+                    :max="actividadPadreSeleccionada?.fecha_hasta || undefined"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Hasta *</label>
+                  <input
+                    v-model="formSubactividad.fecha_hasta"
+                    type="date"
+                    required
+                    :min="formSubactividad.fecha_desde || actividadPadreSeleccionada?.fecha_desde || undefined"
+                    :max="actividadPadreSeleccionada?.fecha_hasta || undefined"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1"># Horas *</label>
+                  <input
+                    v-model.number="formSubactividad.horas"
+                    type="number"
+                    required
+                    min="1"
+                    :max="actividadPadreSeleccionada?.horas > 0 ? actividadPadreSeleccionada.horas_sub_disponibles : undefined"
+                    class="h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
+              <button
+                type="button"
+                @click="modalSubactividadAbierto = false"
+                class="h-9 px-4 rounded-lg border border-gray-300 text-xs font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                :disabled="guardandoSub || !formSubactividad.id_actividades"
+                class="h-9 px-4 rounded-lg bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {{ guardandoSub ? 'Guardando...' : 'Guardar y Agregar Subactividad' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </template>
+    </Modal>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: SUBIR PDF FIRMADO                                            -->
     <!-- ===================================================================== -->
     <Modal v-if="modalSubirFirmadoAbierto" @close="modalSubirFirmadoAbierto = false">
       <template #body>
-        <div class="relative w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
           <h3 class="text-base font-bold text-gray-800 dark:text-white">
             Subir Informe en PDF Firmado
           </h3>
@@ -701,6 +1817,7 @@
 
 <script>
 import API from "@/assets/js/services/axios";
+import debounce from "lodash.debounce";
 import { getMe } from "@/store/auth";
 import { useUsuario } from "@/composables/useUsuario";
 import Modal from "@/components/Modal/Modal.vue";
@@ -728,7 +1845,9 @@ export default {
       modalLlenadoAbierto: false,
       formularioData: null,
       tabFormulario: "campos",
+      anioSeleccionado: "",
       respuestasManuales: {},
+      docentesSeleccionadosMap: {},
       matricesForm: {
         actividades_seguimiento: [],
         actividades_docentes: [],
@@ -737,6 +1856,23 @@ export default {
         evidencias: [],
       },
       fotosNuevas: [],
+
+      // Modal Subactividades
+      modalSubactividadAbierto: false,
+      guardandoSub: false,
+      targetFilaSubactividad: null,
+      agregarFilaAlCrearSub: false,
+      formSubactividad: {
+        id_actividades: null,
+        nom_sub_actv: "",
+        fecha_desde: "",
+        fecha_hasta: "",
+        horas: 1,
+      },
+
+      // Buscador estudiantes
+      busquedaEstudiante: "",
+      resultadosEstudiantes: [],
 
       // Modal Subir PDF Firmado
       modalSubirFirmadoAbierto: false,
@@ -767,6 +1903,68 @@ export default {
     getProyectosDetalles() {
       return this.$store?.getters?.getProyectosDetalles || [];
     },
+    actividadPadreSeleccionada() {
+      return this.obtenerActividadObj(this.formSubactividad.id_actividades);
+    },
+    actividadesFiltradasPorAnio() {
+      const todas = this.formularioData?.catalogos_proyecto?.actividades || [];
+      if (!this.anioSeleccionado) return todas;
+      return todas.filter((a) => String(a.anio_actividad) === String(this.anioSeleccionado));
+    },
+    /**
+     * Agrupa jerárquicamente:
+     * Componente / Objetivo -> Bloque de Actividad (Actividad Principal arriba + Subactividades debajo)
+     * Garantiza que si se crea una subactividad o luego se agrega/selecciona la actividad principal,
+     * las subactividades siempre aparezcan ordenadas debajo de su actividad principal.
+     */
+    gruposPorComponente() {
+      const grupos = [];
+      const mapaComp = new Map();
+
+      (this.matricesForm.actividades_seguimiento || []).forEach((fila, idx) => {
+        const actObj = this.obtenerActividadObj(fila.id_actividades);
+        const compKey = actObj?.id_obj_proy ? `OBJ_${actObj.id_obj_proy}` : "SIN_OBJETIVO";
+        const compTitulo = actObj?.detalle_obj_proy || "Actividades Generales (Sin componente asignado)";
+
+        if (!mapaComp.has(compKey)) {
+          const grupo = {
+            key: compKey,
+            titulo: compTitulo,
+            bloquesMap: new Map(),
+            bloquesActividad: [],
+            totalItems: 0,
+          };
+          mapaComp.set(compKey, grupo);
+          grupos.push(grupo);
+        }
+
+        const grupo = mapaComp.get(compKey);
+        const actKey = fila.id_actividades ? `ACT_${fila.id_actividades}` : `SIN_ACT_${idx}`;
+
+        if (!grupo.bloquesMap.has(actKey)) {
+          const bloque = { key: actKey, principales: [], subactividades: [], items: [] };
+          grupo.bloquesMap.set(actKey, bloque);
+          grupo.bloquesActividad.push(bloque);
+        }
+
+        const bloque = grupo.bloquesMap.get(actKey);
+        if (fila.es_subactividad) {
+          bloque.subactividades.push({ fila, idx });
+        } else {
+          bloque.principales.push({ fila, idx });
+        }
+        bloque.items = [...bloque.principales, ...bloque.subactividades];
+        grupo.totalItems++;
+      });
+
+      return grupos;
+    },
+    docentesSeleccionadosCount() {
+      return Object.values(this.docentesSeleccionadosMap).filter((v) => v?.seleccionado).length;
+    },
+  },
+  created() {
+    this.buscarEstudiantesDebounced = debounce(this.ejecutarBusquedaEstudiantes, 350);
   },
   async mounted() {
     try {
@@ -775,7 +1973,6 @@ export default {
       this.PersonalInfo = usuario;
       this.UsuarioInfo = useUsuario();
 
-      // Actualización en tiempo real cada 30 segundos para detectar observaciones o aprobaciones
       this.intervaloTiempoReal = setInterval(() => {
         if (!this.modalLlenadoAbierto && this.proyectos.length > 0) {
           this.refrescarHabilitacionesSilencioso();
@@ -847,7 +2044,7 @@ export default {
           const resHab = await API.get(`${this.baseUrl}/docente/proyectos/${proy.proyect_id}/habilitaciones`);
           proy.habilitaciones = resHab.data?.habilitaciones || [];
         } catch (e) {
-          // Silencioso en segundo plano
+          // Silencioso
         }
       }
     },
@@ -858,7 +2055,8 @@ export default {
 
     esDirector(funcion) {
       if (!funcion) return false;
-      return funcion.toLowerCase().includes("director");
+      const fn = funcion.toLowerCase();
+      return fn.includes("director") && !fn.includes("codirector") && !fn.includes("co-director") && !fn.includes("subdirector");
     },
 
     async abrirModalLlenado(hab) {
@@ -866,7 +2064,10 @@ export default {
         const res = await API.get(`${this.baseUrl}/docente/habilitaciones/${hab.id_habilitacion}/formulario`);
         this.formularioData = res.data;
         this.tabFormulario = "campos";
+        this.anioSeleccionado = "";
         this.fotosNuevas = [];
+        this.busquedaEstudiante = "";
+        this.resultadosEstudiantes = [];
 
         const mapaResp = {};
         (res.data.campos || []).forEach((c) => {
@@ -877,12 +2078,75 @@ export default {
         this.respuestasManuales = mapaResp;
 
         const mat = res.data.matrices || {};
+        const seguimientoNormalizado = (mat.actividades_seguimiento || []).map((item) => ({
+          ...item,
+          es_subactividad: Boolean(item.id_subactividad),
+        }));
+
+        const mapaDocentes = {};
+        (mat.actividades_docentes || []).forEach((row) => {
+          const ci = row.CIInfPer || row.ciinfper;
+          if (!ci) return;
+          if (!mapaDocentes[ci]) {
+            mapaDocentes[ci] = { seleccionado: true, asignaciones: [] };
+          }
+          mapaDocentes[ci].asignaciones.push({
+            id_actividades: row.id_actividades || null,
+            id_subactividad: row.id_subactividad || null,
+            numero_semana: row.numero_semana || 1,
+            fecha_inicio: row.fecha_inicio || "",
+            fecha_fin: row.fecha_fin || "",
+            numero_horas: row.numero_horas || 0,
+            observaciones: row.observaciones || "",
+          });
+        });
+        this.docentesSeleccionadosMap = mapaDocentes;
+
+        const estudiantesNormalizados = (mat.asistencia_estudiantes || []).map((est) => ({
+          ...est,
+          CIInfPer: est.CIInfPer || est.ciinfper,
+          horas_asignadas: est.horas_asignadas ?? 0,
+          horas_cumplidas: est.horas_cumplidas ?? 0,
+          asistio_sesion: est.asistio_sesion ?? 1,
+          fecha_registro: est.fecha_registro || new Date().toISOString().slice(0, 10),
+          estado_evaluacion: est.estado_evaluacion || "EN_PROCESO",
+          observaciones: est.observaciones || "",
+        }));
+
+        const beneficiariosNormalizados = (mat.beneficiarios || []).map((ben) => ({
+          ...ben,
+          tipo_beneficiario: ben.tipo_beneficiario || "DIRECTO",
+          nombres_apellidos: ben.nombres_apellidos || "",
+          cedula_identidad: ben.cedula_identidad || "",
+          sexo: ben.sexo || "NO_APLICA",
+          edad: ben.edad ?? null,
+          tiene_discapacidad: ben.tiene_discapacidad ? 1 : 0,
+          tipo_grado_discapacidad: ben.tipo_grado_discapacidad || "",
+          pueblo_nacionalidad: ben.pueblo_nacionalidad || "MESTIZO",
+          movilidad_humana: ben.movilidad_humana ? 1 : 0,
+          id_provincia: ben.id_provincia || null,
+          id_canton: ben.id_canton || null,
+          idparroquia: ben.idparroquia || null,
+          grupo_comunidad_entidad: ben.grupo_comunidad_entidad || "",
+          cantidad_personas: ben.cantidad_personas || 1,
+          beneficio_generado: ben.beneficio_generado || "",
+        }));
+
+        const evidenciasNormalizadas = (mat.evidencias || []).map((ev) => ({
+          ...ev,
+          fecha_impronta_local: ev.fecha_impronta_foto
+            ? String(ev.fecha_impronta_foto).replace(" ", "T").slice(0, 16)
+            : new Date().toISOString().slice(0, 16),
+          descripcion_pie_foto: ev.descripcion_pie_foto || "",
+          coordenadas_lat_lng: ev.coordenadas_lat_lng || "",
+        }));
+
         this.matricesForm = {
-          actividades_seguimiento: mat.actividades_seguimiento || [],
+          actividades_seguimiento: seguimientoNormalizado,
           actividades_docentes: mat.actividades_docentes || [],
-          asistencia_estudiantes: mat.asistencia_estudiantes || [],
-          beneficiarios: mat.beneficiarios || [],
-          evidencias: mat.evidencias || [],
+          asistencia_estudiantes: estudiantesNormalizados,
+          beneficiarios: beneficiariosNormalizados,
+          evidencias: evidenciasNormalizadas,
         };
 
         this.modalLlenadoAbierto = true;
@@ -898,29 +2162,481 @@ export default {
       return (this.formularioData?.tablas_requeridas || []).includes(nombreTabla);
     },
 
-    agregarFilaActividad() {
+    // --- Helpers de Componente -> Actividad -> Subactividad ---
+    obtenerActividadObj(idActividad) {
+      if (!idActividad) return null;
+      return (this.formularioData?.catalogos_proyecto?.actividades || []).find(
+        (a) => Number(a.id_actividades) === Number(idActividad)
+      ) || null;
+    },
+
+    obtenerSubactividadesDe(idActividad) {
+      const act = this.obtenerActividadObj(idActividad);
+      return act?.subactividades || [];
+    },
+
+    obtenerPlanificado(fila) {
+      const act = this.obtenerActividadObj(fila.id_actividades);
+      if (!act) return { desde: null, hasta: null, horas: 0 };
+
+      if (fila.es_subactividad && fila.id_subactividad) {
+        const sub = (act.subactividades || []).find(
+          (s) => Number(s.id_subactividad) === Number(fila.id_subactividad)
+        );
+        if (sub) {
+          return {
+            desde: sub.fecha_desde,
+            hasta: sub.fecha_hasta,
+            horas: sub.horas,
+          };
+        }
+      }
+
+      return {
+        desde: act.fecha_desde,
+        hasta: act.fecha_hasta,
+        horas: act.horas,
+      };
+    },
+
+    cargarActividadesPorAnio() {
+      const actividadesACargar = this.actividadesFiltradasPorAnio;
+      if (!actividadesACargar.length) return;
+
+      let agregadas = 0;
+
+      actividadesACargar.forEach((act) => {
+        const existeAct = this.matricesForm.actividades_seguimiento.some(
+          (f) => !f.es_subactividad && Number(f.id_actividades) === Number(act.id_actividades)
+        );
+        if (!existeAct) {
+          this.matricesForm.actividades_seguimiento.push({
+            es_subactividad: false,
+            id_actividades: act.id_actividades,
+            id_subactividad: null,
+            fecha_inicio_real: act.fecha_desde || "",
+            fecha_fin_real: act.fecha_hasta || "",
+            horas_ejecutadas: act.horas || 0,
+            presupuesto_real_utlvte: 0,
+            presupuesto_real_beneficiario: 0,
+            porcentaje_cumplimiento: 0,
+            estado_cumplimiento: "EN_PROCESO",
+            observaciones: "",
+          });
+          agregadas++;
+        }
+
+        (act.subactividades || []).forEach((sub) => {
+          const existeSub = this.matricesForm.actividades_seguimiento.some(
+            (f) => f.es_subactividad && Number(f.id_subactividad) === Number(sub.id_subactividad)
+          );
+          if (!existeSub) {
+            this.matricesForm.actividades_seguimiento.push({
+              es_subactividad: true,
+              id_actividades: act.id_actividades,
+              id_subactividad: sub.id_subactividad,
+              fecha_inicio_real: sub.fecha_desde || act.fecha_desde || "",
+              fecha_fin_real: sub.fecha_hasta || act.fecha_hasta || "",
+              horas_ejecutadas: sub.horas || 0,
+              presupuesto_real_utlvte: 0,
+              presupuesto_real_beneficiario: 0,
+              porcentaje_cumplimiento: 0,
+              estado_cumplimiento: "EN_PROCESO",
+              observaciones: "",
+            });
+            agregadas++;
+          }
+        });
+      });
+
+      if (agregadas > 0) {
+        mostraralertas2(`Se cargaron ${agregadas} actividades/subactividades planificadas.`, "success");
+      } else {
+        mostraralertas2("Las actividades y subactividades de este año ya se encuentran cargadas.", "info");
+      }
+    },
+
+    abrirModalSubactividad(idActividad = null, targetObj = null, agregarFilaNueva = false) {
+      this.targetFilaSubactividad = targetObj;
+      this.agregarFilaAlCrearSub = agregarFilaNueva;
+      const act = idActividad ? this.obtenerActividadObj(idActividad) : null;
+
+      this.formSubactividad = {
+        id_actividades: act ? act.id_actividades : null,
+        nom_sub_actv: "",
+        fecha_desde: act?.fecha_desde || "",
+        fecha_hasta: act?.fecha_hasta || "",
+        horas: act?.horas_sub_disponibles > 0 ? Math.min(1, act.horas_sub_disponibles) : 1,
+      };
+      this.modalSubactividadAbierto = true;
+    },
+
+    onSeleccionarActividadPadreModal() {
+      const act = this.actividadPadreSeleccionada;
+      if (act) {
+        this.formSubactividad.fecha_desde = act.fecha_desde || "";
+        this.formSubactividad.fecha_hasta = act.fecha_hasta || "";
+        this.formSubactividad.horas = act.horas_sub_disponibles > 0 ? Math.min(1, act.horas_sub_disponibles) : 1;
+      }
+    },
+
+    async guardarNuevaSubactividad() {
+      const act = this.actividadPadreSeleccionada;
+      if (!act) {
+        mostraralertas2("Debes seleccionar primero la actividad principal.", "error");
+        return;
+      }
+
+      if (act.fecha_desde && this.formSubactividad.fecha_desde < act.fecha_desde) {
+        mostraralertas2(`La fecha desde no puede ser menor que ${act.fecha_desde}.`, "error");
+        return;
+      }
+      if (act.fecha_hasta && this.formSubactividad.fecha_hasta > act.fecha_hasta) {
+        mostraralertas2(`La fecha hasta no puede superar ${act.fecha_hasta}.`, "error");
+        return;
+      }
+      if (act.horas > 0 && Number(this.formSubactividad.horas) > Number(act.horas_sub_disponibles)) {
+        mostraralertas2(`Solo quedan ${act.horas_sub_disponibles} horas disponibles en esta actividad.`, "error");
+        return;
+      }
+
+      this.guardandoSub = true;
+      try {
+        const idHab = this.formularioData.habilitacion.id_habilitacion;
+        const res = await API.post(
+          `${this.baseUrl}/docente/habilitaciones/${idHab}/subactividades`,
+          this.formSubactividad
+        );
+
+        const nuevaSub = res.data?.data;
+        if (nuevaSub) {
+          const actObj = this.obtenerActividadObj(nuevaSub.id_actividades);
+          if (actObj) {
+            if (!Array.isArray(actObj.subactividades)) actObj.subactividades = [];
+            actObj.subactividades.push(nuevaSub);
+            actObj.horas_sub_disponibles = res.data?.horas_disponibles ?? actObj.horas_sub_disponibles;
+          }
+
+          if (this.targetFilaSubactividad) {
+            this.targetFilaSubactividad.id_actividades = nuevaSub.id_actividades;
+            this.targetFilaSubactividad.id_subactividad = nuevaSub.id_subactividad;
+            if ("fecha_inicio" in this.targetFilaSubactividad) {
+              this.targetFilaSubactividad.fecha_inicio = nuevaSub.fecha_desde || "";
+              this.targetFilaSubactividad.fecha_fin = nuevaSub.fecha_hasta || "";
+              this.targetFilaSubactividad.numero_horas = nuevaSub.horas || 0;
+            }
+          } else if (this.agregarFilaAlCrearSub) {
+            // Se agrega a la matriz; gracias a gruposPorComponente se ubica automáticamente debajo de su Actividad Principal
+            this.matricesForm.actividades_seguimiento.push({
+              es_subactividad: true,
+              id_actividades: nuevaSub.id_actividades,
+              id_subactividad: nuevaSub.id_subactividad,
+              fecha_inicio_real: nuevaSub.fecha_desde || "",
+              fecha_fin_real: nuevaSub.fecha_hasta || "",
+              horas_ejecutadas: nuevaSub.horas || 0,
+              presupuesto_real_utlvte: 0,
+              presupuesto_real_beneficiario: 0,
+              porcentaje_cumplimiento: 0,
+              estado_cumplimiento: "EN_PROCESO",
+              observaciones: "",
+            });
+          }
+        }
+
+        mostraralertas2("Subactividad creada y ubicada bajo su actividad principal.", "success");
+        this.modalSubactividadAbierto = false;
+      } catch (error) {
+        mostraralertas2(
+          error?.response?.data?.mensaje || "No se pudo registrar la subactividad.",
+          "error"
+        );
+      } finally {
+        this.guardandoSub = false;
+      }
+    },
+
+    agregarFilaActividad(tipo = "ACTIVIDAD") {
       this.matricesForm.actividades_seguimiento.push({
-        actividad_id: "",
+        es_subactividad: tipo === "SUBACTIVIDAD",
+        id_actividades: "",
+        id_subactividad: null,
+        fecha_inicio_real: "",
+        fecha_fin_real: "",
         horas_ejecutadas: 0,
-        porcentaje_avance: 0,
-        descripcion_ejecucion: "",
+        presupuesto_real_utlvte: 0,
+        presupuesto_real_beneficiario: 0,
+        porcentaje_cumplimiento: 0,
+        estado_cumplimiento: "EN_PROCESO",
+        observaciones: "",
       });
     },
 
+    // --- Helpers de Docentes ---
+    estaDocenteSeleccionado(ciDoc) {
+      return Boolean(this.docentesSeleccionadosMap[ciDoc]?.seleccionado);
+    },
+
+    obtenerAsignacionesDocente(ciDoc) {
+      return this.docentesSeleccionadosMap[ciDoc]?.asignaciones || [];
+    },
+
+    toggleDocenteParticipante(doc) {
+      const ci = doc.ciinfper_doc;
+      if (this.estaDocenteSeleccionado(ci)) {
+        delete this.docentesSeleccionadosMap[ci];
+      } else {
+        this.docentesSeleccionadosMap[ci] = {
+          seleccionado: true,
+          asignaciones: [],
+        };
+      }
+    },
+
+    seleccionarTodosDocentes() {
+      const todos = this.formularioData?.catalogos_proyecto?.docentes_proyecto || [];
+      todos.forEach((doc) => {
+        if (!this.estaDocenteSeleccionado(doc.ciinfper_doc)) {
+          this.docentesSeleccionadosMap[doc.ciinfper_doc] = {
+            seleccionado: true,
+            asignaciones: [],
+          };
+        }
+      });
+    },
+
+    agregarAsignacionDocente(ciDoc) {
+      if (!this.docentesSeleccionadosMap[ciDoc]) {
+        this.docentesSeleccionadosMap[ciDoc] = { seleccionado: true, asignaciones: [] };
+      }
+      this.docentesSeleccionadosMap[ciDoc].asignaciones.push({
+        id_actividades: null,
+        id_subactividad: null,
+        numero_semana: 1,
+        fecha_inicio: "",
+        fecha_fin: "",
+        numero_horas: 0,
+        observaciones: "",
+      });
+    },
+
+    eliminarAsignacionDocente(ciDoc, idx) {
+      if (this.docentesSeleccionadosMap[ciDoc]?.asignaciones) {
+        this.docentesSeleccionadosMap[ciDoc].asignaciones.splice(idx, 1);
+      }
+    },
+
+    onCambioActividadDocente(asig) {
+      asig.id_subactividad = null;
+      const act = this.obtenerActividadObj(asig.id_actividades);
+      if (act) {
+        asig.fecha_inicio = act.fecha_desde || "";
+        asig.fecha_fin = act.fecha_hasta || "";
+        asig.numero_horas = act.horas || 0;
+      }
+    },
+
+    onCambioSubactividadDocente(asig) {
+      const subs = this.obtenerSubactividadesDe(asig.id_actividades);
+      const sub = subs.find((s) => Number(s.id_subactividad) === Number(asig.id_subactividad));
+      if (sub) {
+        asig.fecha_inicio = sub.fecha_desde || asig.fecha_inicio;
+        asig.fecha_fin = sub.fecha_hasta || asig.fecha_fin;
+        asig.numero_horas = sub.horas ?? asig.numero_horas;
+      }
+    },
+
+    // --- Helpers de Estudiantes (`invi_informe_asistencia_estudiantes`) ---
+    onBuscarEstudiantesInput() {
+      if (this.busquedaEstudiante.trim().length < 2) {
+        this.resultadosEstudiantes = [];
+        return;
+      }
+      this.buscarEstudiantesDebounced();
+    },
+
+    async ejecutarBusquedaEstudiantes() {
+      try {
+        const res = await API.get(`${this.baseUrl}/docente/estudiantes/buscar`, {
+          params: { q: this.busquedaEstudiante.trim() },
+        });
+        this.resultadosEstudiantes = res.data?.data || [];
+      } catch (e) {
+        this.resultadosEstudiantes = [];
+      }
+    },
+
+    agregarEstudianteParticipante(est) {
+      const yaExiste = this.matricesForm.asistencia_estudiantes.some((e) => e.CIInfPer === est.CIInfPer);
+      if (!yaExiste) {
+        this.matricesForm.asistencia_estudiantes.push({
+          CIInfPer: est.CIInfPer,
+          nombre_completo: `${est.ApellInfPer} ${est.ApellMatInfPer} ${est.NombInfPer}`.trim(),
+          horas_asignadas: 0,
+          horas_cumplidas: 0,
+          asistio_sesion: 1,
+          fecha_registro: new Date().toISOString().slice(0, 10),
+          estado_evaluacion: "EN_PROCESO",
+          observaciones: `${est.siglas || ""} - ${est.NombCarr || ""}`.trim(),
+        });
+      }
+      this.busquedaEstudiante = "";
+      this.resultadosEstudiantes = [];
+    },
+
+    precargarEstudiantesProyecto() {
+      const delProyecto = this.formularioData?.catalogos_proyecto?.estudiantes_proyecto || [];
+      delProyecto.forEach((est) => {
+        const yaExiste = this.matricesForm.asistencia_estudiantes.some((e) => e.CIInfPer === est.CIInfPer);
+        if (!yaExiste) {
+          this.matricesForm.asistencia_estudiantes.push({
+            CIInfPer: est.CIInfPer,
+            nombre_completo: est.nombre_completo,
+            horas_asignadas: est.horas_asignadas || 0,
+            horas_cumplidas: 0,
+            asistio_sesion: 1,
+            fecha_registro: new Date().toISOString().slice(0, 10),
+            estado_evaluacion: "EN_PROCESO",
+            observaciones: est.NombCarr || "",
+          });
+        }
+      });
+    },
+
+    // --- Helpers de Beneficiarios y Cascada Provincia -> Cantón -> Parroquia ---
     agregarFilaBeneficiario() {
       this.matricesForm.beneficiarios.push({
-        cedula: "",
+        tipo_beneficiario: "DIRECTO",
         nombres_apellidos: "",
-        sexo: "M",
-        comunidad_sector: "",
+        cedula_identidad: "",
+        sexo: "NO_APLICA",
+        edad: null,
+        tiene_discapacidad: 0,
+        tipo_grado_discapacidad: "",
+        pueblo_nacionalidad: "MESTIZO",
+        movilidad_humana: 0,
+        id_provincia: null,
+        id_canton: null,
+        idparroquia: null,
+        grupo_comunidad_entidad: "",
+        cantidad_personas: 1,
+        beneficio_generado: "",
       });
     },
 
+    obtenerCantonesPorProvincia(idProvincia) {
+      if (!idProvincia) return [];
+      const provincias = this.formularioData?.catalogos_proyecto?.provincias || [];
+      const cantones = this.formularioData?.catalogos_proyecto?.cantones || [];
+      const provObj = provincias.find((p) => Number(p.id_provincia) === Number(idProvincia));
+      if (!provObj) return [];
+
+      return cantones.filter(
+        (c) =>
+          String(c.codigoprovincia) === String(provObj.codigo) ||
+          Number(c.codigoprovincia) === Number(provObj.id_provincia)
+      );
+    },
+
+    obtenerParroquiasPorCanton(idCanton) {
+      if (!idCanton) return [];
+      const cantones = this.formularioData?.catalogos_proyecto?.cantones || [];
+      const parroquias = this.formularioData?.catalogos_proyecto?.parroquias || [];
+      const cantObj = cantones.find((c) => Number(c.id_canton) === Number(idCanton));
+      if (!cantObj) return [];
+
+      return parroquias.filter(
+        (p) =>
+          String(p.codigocanton) === String(cantObj.codigo) ||
+          Number(p.codigocanton) === Number(cantObj.id_canton)
+      );
+    },
+
+    onCambioProvinciaBeneficiario(ben) {
+      ben.id_canton = null;
+      ben.idparroquia = null;
+    },
+
+    onCambioCantonBeneficiario(ben) {
+      ben.idparroquia = null;
+    },
+    fechaHoraActualLocal() {
+      const ahora = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(ahora.getDate())}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
+    },
+    quitarFotoNueva(idx) {
+      const item = this.fotosNuevas[idx];
+      if (item?.preview) {
+        URL.revokeObjectURL(item.preview);
+      }
+      this.fotosNuevas.splice(idx, 1);
+    },
+    obtenerUbicacionEvidencia(item) {
+      if (!navigator.geolocation) {
+        mostraralertas2("Tu navegador no soporta geolocalización.", "warning");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          item.coordenadas_lat_lng = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+        },
+        () => {
+          mostraralertas2("No se pudo obtener la ubicación GPS. Puedes escribirla manualmente.", "warning");
+        }
+      );
+    },
     onSeleccionarFotos(e) {
-      this.fotosNuevas = Array.from(e.target.files || []);
+      const archivos = Array.from(e.target.files || []);
+      const fechaDefecto = this.fechaHoraActualLocal();
+
+      archivos.forEach((file) => {
+        const esImagen = file.type.startsWith("image/");
+        this.fotosNuevas.push({
+          file,
+          preview: esImagen ? URL.createObjectURL(file) : null,
+          fecha_impronta_foto: fechaDefecto,
+          descripcion_pie_foto: file.name.replace(/\.[^/.]+$/, ""),
+          coordenadas_lat_lng: "",
+        });
+      });
+
+      e.target.value = "";
     },
 
     async enviarFormulario(accion) {
+      for (let i = 0; i < this.matricesForm.actividades_seguimiento.length; i++) {
+        const f = this.matricesForm.actividades_seguimiento[i];
+        if (f.es_subactividad && f.id_actividades && !f.id_subactividad) {
+          mostraralertas2(`En la fila #${i + 1} (Subactividad), debes seleccionar o crear la subactividad.`, "error");
+          return;
+        }
+      }
+
+      const docentesPayload = [];
+      for (const [ci, info] of Object.entries(this.docentesSeleccionadosMap)) {
+        if (!info?.seleccionado) continue;
+        for (const asig of info.asignaciones || []) {
+          if (!asig.id_actividades && !asig.id_subactividad) continue;
+          if (!asig.id_actividades || !asig.id_subactividad) {
+            mostraralertas2(
+              `Para el docente con CI ${ci}, debes seleccionar tanto la actividad como la subactividad.`,
+              "error"
+            );
+            return;
+          }
+          docentesPayload.push({
+            CIInfPer: ci,
+            id_actividades: asig.id_actividades,
+            id_subactividad: asig.id_subactividad,
+            numero_semana: asig.numero_semana || 1,
+            fecha_inicio: asig.fecha_inicio,
+            fecha_fin: asig.fecha_fin,
+            numero_horas: asig.numero_horas || 0,
+            observaciones: asig.observaciones || "",
+          });
+        }
+      }
+
       this.guardando = true;
       try {
         const idHab = this.formularioData.habilitacion.id_habilitacion;
@@ -931,14 +2647,29 @@ export default {
           formData.append(`respuestas_manuales[${idCampo}]`, valor ?? "");
         });
 
-        formData.append("actividades_seguimiento", JSON.stringify(this.matricesForm.actividades_seguimiento));
-        formData.append("actividades_docentes", JSON.stringify(this.matricesForm.actividades_docentes));
+        const seguimientoPayload = this.matricesForm.actividades_seguimiento.map((f) => ({
+          ...f,
+          id_subactividad: f.es_subactividad ? f.id_subactividad : null,
+        }));
+
+        formData.append("actividades_seguimiento", JSON.stringify(seguimientoPayload));
+        formData.append("actividades_docentes", JSON.stringify(docentesPayload));
         formData.append("asistencia_estudiantes", JSON.stringify(this.matricesForm.asistencia_estudiantes));
         formData.append("beneficiarios", JSON.stringify(this.matricesForm.beneficiarios));
 
-        this.fotosNuevas.forEach((file, idx) => {
-          formData.append(`evidencias_fotos[${idx}]`, file);
-          formData.append(`evidencias_descripciones[${idx}]`, file.name);
+        const evidenciasExistentesPayload = this.matricesForm.evidencias.map((ev) => ({
+          id: ev.id,
+          fecha_impronta_foto: ev.fecha_impronta_local || ev.fecha_impronta_foto,
+          descripcion_pie_foto: ev.descripcion_pie_foto || "",
+          coordenadas_lat_lng: ev.coordenadas_lat_lng || "",
+        }));
+        formData.append("evidencias_existentes", JSON.stringify(evidenciasExistentesPayload));
+
+        this.fotosNuevas.forEach((item, idx) => {
+          formData.append(`evidencias_fotos[${idx}]`, item.file);
+          formData.append(`evidencias_fechas[${idx}]`, item.fecha_impronta_foto || this.fechaHoraActualLocal());
+          formData.append(`evidencias_descripciones[${idx}]`, item.descripcion_pie_foto || item.file.name);
+          formData.append(`evidencias_coordenadas[${idx}]`, item.coordenadas_lat_lng || "");
         });
 
         const res = await API.post(`${this.baseUrl}/docente/habilitaciones/${idHab}/guardar`, formData, {
@@ -975,10 +2706,17 @@ export default {
         link.remove();
         window.URL.revokeObjectURL(url);
       } catch (error) {
-        mostraralertas2(
-          "Solo se puede generar el PDF cuando el informe está aprobado sin observaciones.",
-          "error"
-        );
+        let msg = "No se pudo generar el PDF oficial.";
+        if (error.response?.data instanceof Blob) {
+            try {
+            const texto = await error.response.data.text();
+            const json = JSON.parse(texto);
+            msg = json.mensaje || msg;
+            } catch (_) {}
+        } else if (error.response?.data?.mensaje) {
+            msg = error.response.data.mensaje;
+        }
+        mostraralertas2(msg, "error");
       } finally {
         this.descargando[key] = false;
       }
@@ -1030,6 +2768,16 @@ export default {
       } catch (error) {
         mostraralertas2("No se pudo abrir el PDF firmado.", "error");
       }
+    },
+
+    badgeCumplimiento(estado) {
+      const map = {
+        EN_PROCESO: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+        CONCLUIDA: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+        NO_CONCLUIDA: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+        REPROGRAMADA: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+      };
+      return map[estado] || "bg-gray-100 text-gray-700";
     },
 
     textoEstado(estado) {
