@@ -15,6 +15,7 @@ class Invi_respuestas_manuales_formato extends Model
 
     protected $fillable = [
         'proyect_id',
+        'id_habilitacion',
         'id_campo_plantilla',
         'valor_texto',
 

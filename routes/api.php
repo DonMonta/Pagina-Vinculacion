@@ -413,6 +413,9 @@ Route::prefix('vin')->group(function () {
         Route::get('docente/habilitaciones/{idHabilitacion}/generar-pdf', [DocenteInformesController::class, 'generarPdfOficial']);
         Route::post('docente/habilitaciones/{idHabilitacion}/subir-firmado', [DocenteInformesController::class, 'subirPdfFirmado']);
         Route::get('docente/habilitaciones/{idHabilitacion}/descargar-firmado', [DocenteInformesController::class, 'descargarPdfFirmado']);
+        Route::post('docente/habilitaciones/{idHabilitacion}/subactividades', [DocenteInformesController::class, 'crearSubactividad']);
+        Route::get('docente/estudiantes/buscar', [DocenteInformesController::class, 'buscarEstudiantes']);
+        Route::get('/vinculacion/evidencias/{id}/archivo', [DocenteInformesController::class, 'verArchivoEvidencia'])->name('vinculacion.evidencias.archivo');
     });
 }); 
 

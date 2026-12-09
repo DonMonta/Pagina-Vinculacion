@@ -22,6 +22,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+
 
 class SeguimientoProyectosController extends Controller
 {
@@ -63,6 +65,7 @@ class SeguimientoProyectosController extends Controller
     {
         //
     }
+    
     /**
      * Catálogos filtrados para Vinculación:
      * - Convocatorias con tipo_convocatoria = 'VINCULACIÓN'
@@ -218,8 +221,8 @@ class SeguimientoProyectosController extends Controller
 
             // Director del proyecto
             $directorObj = $proyecto->invi_detalle_integrante->first(function ($int) {
-                $fn = mb_strtoupper($int->funciones->nombre_funcion ?? '');
-                return str_contains($fn, 'DIRECTOR');
+                $fn = trim($int->funciones->nombre_funcion ?? '');
+                return Str::startsWith($fn, ['Director']);
             }) ?? $proyecto->invi_detalle_integrante->first();
 
             $directorNombre = 'No asignado';
@@ -402,7 +405,7 @@ class SeguimientoProyectosController extends Controller
      */
     public function detalleInforme($idHabilitacion)
     {
-        $this->sincronizarEstadosVencidos();
+       $this->sincronizarEstadosVencidos();
 
         $hab = Invi_habilitaciones_informes::with([
             'proyecto.invi_convocatoria',
@@ -419,25 +422,32 @@ class SeguimientoProyectosController extends Controller
 
         $hab->porcentaje_llenado = $this->calcularPorcentajeLlenado($hab);
 
-        // 1. Respuestas manuales guardadas para esta habilitación (o fallback por proyecto/campo)
+        // 1. Respuestas manuales guardadas (priorizando las de esta habilitación específica)
         $respuestasManuales = Invi_respuestas_manuales_formato::where('proyect_id', $hab->proyect_id)
             ->where(function ($q) use ($hab) {
                 $q->where('id_habilitacion', $hab->id_habilitacion)
                     ->orWhereNull('id_habilitacion');
             })
+            ->orderByRaw('id_habilitacion IS NULL DESC')
             ->get()
             ->keyBy('id_campo_plantilla');
 
         $camposEvaluados = ($hab->plantilla->invi_campos_plantilla ?? collect())->map(function ($campo) use ($respuestasManuales, $hab) {
             $valor = null;
+            $col = $campo->columna_origen;
+
             if ($campo->tipo_origen === 'MANUAL') {
                 $valor = $respuestasManuales->get($campo->id_campo_plantilla)->valor_texto ?? null;
-            } elseif ($campo->tabla_origen === 'invi_proyectos' && $campo->columna_origen) {
-                $col = $campo->columna_origen;
-                $valor = $hab->proyecto->{$col} ?? null;
-            } elseif ($campo->tabla_origen === 'invi_informes' && $hab->informe && $campo->columna_origen) {
-                $col = $campo->columna_origen;
-                $valor = $hab->informe->{$col} ?? null;
+            } elseif ($col && $col !== '*') {
+                if ($campo->tabla_origen === 'invi_proyectos' && $hab->proyecto) {
+                    $valor = $hab->proyecto->{$col} ?? null;
+                } elseif ($campo->tabla_origen === 'invi_informes' && $hab->informe) {
+                    $valor = $hab->informe->{$col} ?? null;
+                } elseif ($campo->tabla_origen === 'invi_convocatoria' && $hab->proyecto?->invi_convocatoria) {
+                    $valor = $hab->proyecto->invi_convocatoria->{$col} ?? null;
+                } elseif ($campo->tabla_origen === 'periodolectivo' && $hab->periodoLectivo) {
+                    $valor = $hab->periodoLectivo->{$col} ?? null;
+                }
             }
 
             return [
@@ -453,7 +463,20 @@ class SeguimientoProyectosController extends Controller
         });
 
         // 2. Tablas operativas de seguimiento asociadas al informe
-        $informeId = $hab->id_informes;
+        $informeId = $hab->id_informes ?? ($hab->informe->id_informes ?? null);
+
+        $evidencias = $informeId
+            ? Invi_informe_evidencias::where('informe_id', $informeId)
+                ->get()
+                ->map(function ($ev) {
+                    $ev->url_archivo = $ev->ruta_archivo
+                        ? "/vin/vinculacion/evidencias/{$ev->id}/archivo"
+                        : null;
+                    $ev->nombre_archivo = $ev->ruta_archivo ? basename($ev->ruta_archivo) : 'Archivo';
+                    return $ev;
+                })
+            : [];
+
         $datosOperativos = [
             'actividades_seguimiento' => $informeId
                 ? Invi_informe_actividades_seguimiento::with(['invi_actividades', 'invi_subactividades'])
@@ -474,9 +497,7 @@ class SeguimientoProyectosController extends Controller
             'evaluaciones_rubrica' => $informeId
                 ? Invi_informe_evaluaciones_rubrica::where('informe_id', $informeId)->get()
                 : [],
-            'evidencias' => $informeId
-                ? Invi_informe_evidencias::where('informe_id', $informeId)->get()
-                : [],
+            'evidencias' => $evidencias,
         ];
 
         return response()->json([
@@ -613,11 +634,15 @@ class SeguimientoProyectosController extends Controller
         if ($camposManuales->isNotEmpty()) {
             $totalCriterios += $camposManuales->count();
             $respondidos = Invi_respuestas_manuales_formato::where('proyect_id', $hab->proyect_id)
-                ->where('id_habilitacion', $hab->id_habilitacion)
+                ->where(function ($q) use ($hab) {
+                    $q->where('id_habilitacion', $hab->id_habilitacion)
+                        ->orWhereNull('id_habilitacion');
+                })
                 ->whereIn('id_campo_plantilla', $camposManuales->pluck('id_campo_plantilla'))
                 ->whereNotNull('valor_texto')
                 ->where('valor_texto', '!=', '')
-                ->count();
+                ->distinct('id_campo_plantilla')
+                ->count('id_campo_plantilla');
 
             $cumplidos += $respondidos;
         }
