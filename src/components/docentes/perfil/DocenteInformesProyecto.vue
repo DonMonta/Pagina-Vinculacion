@@ -1822,6 +1822,7 @@ import { getMe } from "@/store/auth";
 import { useUsuario } from "@/composables/useUsuario";
 import Modal from "@/components/Modal/Modal.vue";
 import { mostraralertas2 } from "@/assets/js/function/funciones";
+import { generarPdfInformeOficial } from '@/utils/generadorPdfVinculacion';
 
 export default {
   components: {
@@ -2693,30 +2694,16 @@ export default {
       const key = `pdf_${hab.id_habilitacion}`;
       this.descargando[key] = true;
       try {
-        const res = await API.get(`${this.baseUrl}/docente/habilitaciones/${hab.id_habilitacion}/generar-pdf`, {
-          responseType: "blob",
-        });
+        const { data } = await API.get(`${this.baseUrl}/docente/habilitaciones/${hab.id_habilitacion}/generar-pdf`);
 
-        const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.setAttribute("download", `${hab.codigo_formato}_INFORME.pdf`);
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-      } catch (error) {
-        let msg = "No se pudo generar el PDF oficial.";
-        if (error.response?.data instanceof Blob) {
-            try {
-            const texto = await error.response.data.text();
-            const json = JSON.parse(texto);
-            msg = json.mensaje || msg;
-            } catch (_) {}
-        } else if (error.response?.data?.mensaje) {
-            msg = error.response.data.mensaje;
+        await generarPdfInformeOficial(data);
+       if (data.error) {
+            mostraralertas2(data.mensaje, "error");
+            return;
         }
-        mostraralertas2(msg, "error");
+      } catch (error) {
+        console.error('Error generando PDF:', error);
+        mostraralertas2(error.response?.data?.mensaje || 'No se pudo generar el PDF oficial.', "error");
       } finally {
         this.descargando[key] = false;
       }

@@ -65,7 +65,7 @@ export default {
       const name = session.name || "";
       const prefix = isFrom2FA ? "VERIFICACIÓN EXITOSA. BIENVENIDO" : "LE DAMOS LA BIENVENIDA";
 
-      if (["sotics", "atics", "sa", "inv"].includes(role)) {
+      if (["sotics", "atics", "sa", "vinc", "avinc"].includes(role)) {
         mostraralertas(`${prefix} ADMIN ${name}`.trim(), "success");
         this.$router.push("/site-admin");
       } else if (["D", "A", "TDO", "T"].includes(role)) {
