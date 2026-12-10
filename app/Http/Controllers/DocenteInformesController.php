@@ -566,7 +566,9 @@ class DocenteInformesController extends Controller
         try {
             $hab = Invi_habilitaciones_informes::with([
                 'proyecto.invi_convocatoria',
-                'proyecto.invi_detalle_integrante.informacionPersonalD',
+                'proyecto.invi_detalle_fac_proy.facultades',
+                'proyecto.invi_detalle_fac_proy.facultades_priori',
+                'proyecto.invi_detalle_integrante.informacionPersonalD.titulos.nivel',
                 'proyecto.invi_detalle_integrante.funciones',
                 'plantilla.invi_campos_plantilla' => fn($q) => $q->orderBy('orden'),
                 'periodoLectivo',
@@ -593,14 +595,7 @@ class DocenteInformesController extends Controller
                 ], Response::HTTP_FORBIDDEN);
             }
 
-            if (!app()->bound('dompdf.wrapper')) {
-                return response()->json([
-                    'error'   => true,
-                    'mensaje' => 'El motor DomPDF no está instalado en el servidor. Ejecuta: composer require barryvdh/laravel-dompdf',
-                ], Response::HTTP_INTERNAL_SERVER_ERROR);
-            }
-
-            // 1. Programa
+            // 1. Programa(s)
             $nombrePrograma = 'No asignado';
             if (Schema::hasTable('invi_detalle_programa') && Schema::hasTable('invi_programa')) {
                 $programas = DB::table('invi_detalle_programa as dp')
@@ -615,16 +610,26 @@ class DocenteInformesController extends Controller
                 }
             }
 
-            // 2. Autoridades del Proyecto (Director, Subdirector, Docente Tutor) y Facultad/Carrera
-            $integrantes = $hab->proyecto?->invi_detalle_integrante ?? collect();
+            // 2. Autoridades e Integrantes con Títulos Académicos (3er y 4to Nivel)
+            $integrantes = ($hab->proyecto?->invi_detalle_integrante ?? collect())
+                ->sortBy(function ($integrante) {
+                    $nombreFuncion = strtoupper($integrante->funciones?->nombre_funcion ?? '');
+                    return match (true) {
+                        str_contains($nombreFuncion, 'DIRECTOR') && !str_contains($nombreFuncion, 'SUB') => 10,
+                        str_contains($nombreFuncion, 'SUBDIRECTOR') => 20,
+                        str_contains($nombreFuncion, 'DOCENTE') => 30,
+                        str_contains($nombreFuncion, 'ESTUDIANTE') => 100,
+                        empty($nombreFuncion) => 999,
+                        default => 50,
+                    };
+                })->values();
 
             $formatearIntegrante = function ($reg) {
                 if (!$reg) {
                     return null;
                 }
                 if ($reg->informacionPersonalD) {
-                    $p = $reg->informacionPersonalD;
-                    return trim("{$p->NombInfPer} {$p->ApellInfPer} {$p->ApellMatInfPer}") ?: $reg->ciinfper_doc;
+                    return $this->formatearPersonaConTitulo($reg->informacionPersonalD, $reg->ciinfper_doc);
                 }
                 return $reg->ciinfper_doc;
             };
@@ -639,26 +644,91 @@ class DocenteInformesController extends Controller
             $subdirectorNombre = $formatearIntegrante($subdirectorReg) ?? '';
             $docenteTutorNombre = $formatearIntegrante($tutorReg) ?? $directorNombre;
 
-            $facultadNombre = $integrantes
-                ->pluck('informacionPersonalD.area')
-                ->filter(fn($a) => !empty($a) && $a !== 'UTLVTE')
-                ->first() ?? 'FACI';
+            // 3. Facultad, Carrera y Responsable de Vinculación de Facultad (invi_responsable)
+            $detallesFac = $hab->proyecto?->invi_detalle_fac_proy ?? collect();
+            $facultadModel = $detallesFac->whereNotNull('id_facultad_priori')->first()?->facultades_priori
+                ?? $detallesFac->whereNotNull('idfacultad')->first()?->facultades;
 
-            $carreraNombre = 'No especificada';
             $idCarr = $integrantes->pluck('idCarr')->filter()->first();
+            $carreraNombre = 'No especificada';
+            $idFacultadDesdeCarrera = null;
+
             if ($idCarr && Schema::hasTable('carrera')) {
                 $colsCarr = Schema::getColumnListing('carrera');
                 $colIdCarr = collect(['idCarr', 'id_carrera', 'id'])->first(fn($c) => in_array($c, $colsCarr));
                 $colNomCarr = collect(['NombCarr', 'nombre_carrera', 'detalle', 'carrera'])->first(fn($c) => in_array($c, $colsCarr));
-                if ($colIdCarr && $colNomCarr) {
-                    $nomCarr = DB::table('carrera')->where($colIdCarr, $idCarr)->value($colNomCarr);
-                    if (!empty($nomCarr)) {
-                        $carreraNombre = $nomCarr;
+                if ($colIdCarr) {
+                    $rowCarr = DB::table('carrera')->where($colIdCarr, $idCarr)->first();
+                    if ($rowCarr) {
+                        if ($colNomCarr && !empty($rowCarr->{$colNomCarr})) {
+                            $carreraNombre = $rowCarr->{$colNomCarr};
+                        }
+                        if (isset($rowCarr->idfacultad)) {
+                            $idFacultadDesdeCarrera = (int) $rowCarr->idfacultad;
+                        }
                     }
                 }
             }
 
-            // 3. Mes en español y respuestas manuales
+            if (!$facultadModel && $idFacultadDesdeCarrera) {
+                $facultadModel = \App\Models\Facultad::find($idFacultadDesdeCarrera);
+            }
+
+            $areaDocente = $integrantes
+                ->pluck('informacionPersonalD.area')
+                ->filter(fn($a) => !empty($a) && $a !== 'UTLVTE')
+                ->first();
+
+            if (!$facultadModel && $areaDocente) {
+                $facultadModel = \App\Models\Facultad::where('siglas', $areaDocente)
+                    ->orWhere('facultad', 'like', "%{$areaDocente}%")
+                    ->first();
+            }
+
+            $facultadNombre = $facultadModel->facultad ?? ($areaDocente ?? 'FACI');
+            $decanoNombre = $facultadModel->decano ?? '';
+            $idFacultad = $facultadModel->idfacultad ?? $idFacultadDesdeCarrera;
+
+            $responsableVinculacionNombre = '';
+            if (Schema::hasTable('invi_responsable')) {
+                $queryResp = \App\Models\Invi_responsable::with(['informacionpersonald.titulos.nivel']);
+
+                if ($idFacultad) {
+                    $queryResp->where('idfacultad', $idFacultad);
+                }
+
+                $responsablesFac = $queryResp->get()->filter(function ($r) {
+                    $est = strtoupper(trim((string) $r->estado_responsable));
+                    return in_array($est, ['1', 'ACTIVO', 'A', 'TRUE'], true);
+                });
+
+                // Priorizar si tipo_responsable indica facultad/vinculación, sino tomar el activo de la facultad
+                $respElegido = $responsablesFac->first(function ($r) {
+                    $tipo = strtoupper((string) $r->tipo_responsable);
+                    return str_contains($tipo, 'FACULTAD') || str_contains($tipo, 'VINCUL');
+                }) ?? $responsablesFac->first();
+
+                if ($respElegido) {
+                    $responsableVinculacionNombre = $respElegido->informacionpersonald
+                        ? $this->formatearPersonaConTitulo($respElegido->informacionpersonald, $respElegido->ciinfper_doc)
+                        : (string) $respElegido->ciinfper_doc;
+                }
+            }
+
+            $listaIntegrantes = $integrantes
+                ->filter(fn($i) => (int) $i->estado === 1)
+                ->map(function ($i) use ($formatearIntegrante) {
+                    return [
+                        'cedula'      => $i->ciinfper_doc,
+                        'nombre'      => $formatearIntegrante($i),
+                        'funcion'     => $i->funciones->nombre_funcion ?? ($i->es_coordinador ? 'Director(a)' : 'Integrante'),
+                        'id_funcion'  => (int) $i->id_funcion,
+                        'institucion' => $i->informacionPersonalD->area ?? 'UTLVTE',
+                        'correo'      => $i->informacionPersonalD->mailPer ?? ($i->informacionPersonalD->CorreoInfPer ?? ''),
+                    ];
+                })->values();
+
+            // 4. Mes, respuestas manuales y variables del sistema
             $mesesEs = [
                 1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
                 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
@@ -695,29 +765,25 @@ class DocenteInformesController extends Controller
 
                 $variables[$campo->clave_campo] = $valor;
                 $camposOrdenados[] = [
-                    'etiqueta' => $campo->etiqueta_campo,
-                    'clave'    => $campo->clave_campo,
-                    'origen'   => $campo->tipo_origen,
-                    'tabla'    => $campo->tabla_origen,
-                    'columna'  => $campo->columna_origen,
-                    'valor'    => $valor,
+                    'etiqueta'        => $campo->etiqueta_campo,
+                    'clave'           => $campo->clave_campo,
+                    'origen'          => $campo->tipo_origen,
+                    'tabla'           => $campo->tabla_origen,
+                    'columna'         => $campo->columna_origen,
+                    'tipo_dato_input' => $campo->tipo_dato_input ?? 'text',
+                    'es_requerido'    => (bool) $campo->es_requerido,
+                    'valor'           => $valor,
                 ];
             }
 
             $informeId = $hab->id_informes ?? ($hab->informe->id_informes ?? null);
 
-            // 4. Actividades y subactividades ordenadas jerárquicamente
+            // 5. Actividades y subactividades ordenadas por Objetivo -> Actividad -> Subactividad
             $seguimientoRaw = $informeId
                 ? Invi_informe_actividades_seguimiento::with(['invi_actividades', 'invi_subactividades'])
                     ->where('informe_id', $informeId)
                     ->get()
                 : collect();
-
-            $seguimientoOrdenado = $seguimientoRaw->sortBy([
-                fn($a, $b) => (int) $a->id_actividades <=> (int) $b->id_actividades,
-                fn($a, $b) => (empty($a->id_subactividad) ? 0 : 1) <=> (empty($b->id_subactividad) ? 0 : 1),
-                fn($a, $b) => (int) ($a->id_subactividad ?? 0) <=> (int) ($b->id_subactividad ?? 0),
-            ])->values();
 
             $objetivosMap = collect();
             if (Schema::hasTable('invi_obj_proy')) {
@@ -731,60 +797,165 @@ class DocenteInformesController extends Controller
                 }
             }
 
-            $seguimientoOrdenado->transform(function ($seg) use ($objetivosMap) {
-                $idObj = $seg->invi_actividades->id_obj_proy ?? null;
-                $seg->detalle_obj_proy = $idObj ? ($objetivosMap->get($idObj) ?? null) : null;
-                return $seg;
+            $actividadesSeguimiento = $seguimientoRaw->sortBy([
+                fn($a, $b) => (int) ($a->invi_actividades->id_obj_proy ?? 0) <=> (int) ($b->invi_actividades->id_obj_proy ?? 0),
+                fn($a, $b) => (int) $a->id_actividades <=> (int) $b->id_actividades,
+                fn($a, $b) => (empty($a->id_subactividad) ? 0 : 1) <=> (empty($b->id_subactividad) ? 0 : 1),
+                fn($a, $b) => (int) ($a->id_subactividad ?? 0) <=> (int) ($b->id_subactividad ?? 0),
+            ])->values()->map(function ($seg) use ($objetivosMap) {
+                $act = $seg->invi_actividades;
+                $sub = $seg->invi_subactividades;
+                $esSub = !empty($seg->id_subactividad);
+                $idObj = $act->id_obj_proy ?? null;
+
+                $planUtlvte = $esSub ? ($sub->presupuesto_utlvte ?? null) : ($act->presupuesto_utlvte ?? null);
+                $planBenef  = $esSub ? ($sub->presupuesto_beneficiario ?? null) : ($act->presupuesto_beneficiario ?? null);
+
+                $actPlanUtlvte = $act->presupuesto_utlvte ?? null;
+                $actPlanBenef  = $act->presupuesto_beneficiario ?? null;
+
+                return [
+                    'id_actividades'              => (int) $seg->id_actividades,
+                    'id_subactividad'             => $seg->id_subactividad ? (int) $seg->id_subactividad : null,
+                    'es_subactividad'             => $esSub,
+                    'id_obj_proy'                 => $idObj,
+                    'objetivo_detalle'            => $idObj ? ($objetivosMap->get($idObj) ?? null) : null,
+                    'actividad_nombre'            => $act->nom_actividad ?? "Actividad #{$seg->id_actividades}",
+                    'actividad_fecha_desde_plan'  => $act->fecha_desde ?? null,
+                    'actividad_fecha_hasta_plan'  => $act->fecha_hasta ?? null,
+                    'actividad_horas_plan'        => (float) ($act->horas ?? 0),
+                    'actividad_pres_plan_utlvte'  => $actPlanUtlvte !== null ? (float) $actPlanUtlvte : null,
+                    'actividad_pres_plan_benef'   => $actPlanBenef !== null ? (float) $actPlanBenef : null,
+                    'actividad_pres_plan_total'   => ($actPlanUtlvte !== null || $actPlanBenef !== null)
+                        ? ((float) $actPlanUtlvte + (float) $actPlanBenef)
+                        : null,
+                    'nombre'                      => $esSub
+                        ? ($sub->nom_sub_actv ?? "Subactividad #{$seg->id_subactividad}")
+                        : ($act->nom_actividad ?? "Actividad #{$seg->id_actividades}"),
+                    'fecha_desde_plan'            => $esSub ? ($sub->fecha_desde ?? null) : ($act->fecha_desde ?? null),
+                    'fecha_hasta_plan'            => $esSub ? ($sub->fecha_hasta ?? null) : ($act->fecha_hasta ?? null),
+                    'horas_plan'                  => (float) ($esSub ? ($sub->horas ?? 0) : ($act->horas ?? 0)),
+                    'pres_plan_utlvte'            => $planUtlvte !== null ? (float) $planUtlvte : null,
+                    'pres_plan_benef'             => $planBenef !== null ? (float) $planBenef : null,
+                    'pres_plan_total'             => ($planUtlvte !== null || $planBenef !== null)
+                        ? ((float) $planUtlvte + (float) $planBenef)
+                        : null,
+                    'fecha_inicio_real'           => $seg->fecha_inicio_real,
+                    'fecha_fin_real'              => $seg->fecha_fin_real,
+                    'horas_ejecutadas'            => (float) $seg->horas_ejecutadas,
+                    'pres_real_utlvte'            => (float) $seg->presupuesto_real_utlvte,
+                    'pres_real_benef'             => (float) $seg->presupuesto_real_beneficiario,
+                    'pres_real_total'             => (float) $seg->presupuesto_real_total,
+                    'estado_cumplimiento'         => $seg->estado_cumplimiento,
+                    'porcentaje_avance'           => (float) ($seg->porcentaje_avance ?? 0),
+                    'observaciones'               => $seg->observaciones ?? '',
+                ];
             });
 
-            // 5. Docentes participantes
+            // 6. Docentes participantes con títulos académicos y detalle semanal
             $detalleActividadesDocentes = collect();
             $docentesUnicos = collect();
 
             if ($informeId && Schema::hasTable('invi_informe_actividades_docentes')) {
-                $detalleActividadesDocentes = Invi_informe_actividades_docentes::with(['docentes', 'invi_actividades'])
+                $rawDoc = Invi_informe_actividades_docentes::with(['docentes.titulos.nivel', 'invi_actividades'])
                     ->where('informe_id', $informeId)
                     ->orderBy('CIInfPer')
                     ->orderBy('numero_semana')
                     ->get();
 
-                $docentesUnicos = $detalleActividadesDocentes->unique('CIInfPer')->values();
+                $detalleActividadesDocentes = $rawDoc->map(function ($d) {
+                    $nombre = $d->docentes
+                        ? $this->formatearPersonaConTitulo($d->docentes, $d->CIInfPer)
+                        : $d->CIInfPer;
+                    return [
+                        'cedula'                => $d->CIInfPer,
+                        'nombre'                => $nombre,
+                        'numero_semana'         => (int) $d->numero_semana,
+                        'fecha_inicio'          => $d->fecha_inicio,
+                        'fecha_fin'             => $d->fecha_fin,
+                        'horas'                 => (float) ($d->horas_dedicadas ?? ($d->horas ?? 0)),
+                        'actividades_cumplidas' => $d->actividades_realizadas ?? ($d->invi_actividades->nom_actividad ?? ''),
+                        'observaciones'         => $d->observaciones ?? '',
+                    ];
+                });
+
+                $docentesUnicos = $detalleActividadesDocentes->unique('cedula')->values()->map(fn($d) => [
+                    'cedula' => $d['cedula'],
+                    'nombre' => $d['nombre'],
+                ]);
             }
 
             if ($docentesUnicos->isEmpty()) {
                 $docentesUnicos = $integrantes
                     ->filter(fn($i) => !empty($i->ciinfper_doc) && (int) $i->estado === 1)
-                    ->map(fn($i) => (object) [
-                        'CIInfPer' => $i->ciinfper_doc,
-                        'docentes' => $i->informacionPersonalD,
-                    ])
-                    ->values();
+                    ->map(function ($i) use ($formatearIntegrante) {
+                        return [
+                            'cedula' => $i->ciinfper_doc,
+                            'nombre' => $formatearIntegrante($i),
+                        ];
+                    })->values();
             }
 
-            // 6. Estudiantes y Beneficiarios
-            $estudiantesParticipantes = $informeId
+            // 7. Estudiantes participantes
+            $asistenciaEstudiantes = $informeId
                 ? Invi_informe_asistencia_estudiantes::with(['estudiantes'])
                     ->where('informe_id', $informeId)
                     ->get()
+                    ->map(function ($est) {
+                        $p = $est->estudiantes;
+                        $nombre = $p ? trim("{$p->ApellInfPer} {$p->ApellMatInfPer} {$p->NombInfPer}") : $est->CIInfPer;
+                        return [
+                            'cedula'          => $est->CIInfPer,
+                            'nombre'          => $nombre,
+                            'horas_asignadas' => (float) ($est->horas_asignadas ?? 0),
+                            'horas_cumplidas' => (float) ($est->horas_cumplidas ?? 0),
+                            'asistio'         => (bool) ($est->asistio ?? true),
+                            'estado'          => $est->estado ?? 'EN_PROCESO',
+                            'observaciones'   => $est->observaciones ?? '',
+                        ];
+                    })
                 : collect();
 
-            $beneficiariosCompleto = $informeId
+            // 8. Beneficiarios
+            $beneficiarios = $informeId
                 ? Invi_informe_beneficiarios::with(['provincia', 'canton', 'parroquia'])
                     ->where('informe_id', $informeId)
                     ->get()
+                    ->map(function ($ben) {
+                        return [
+                            'tipo_beneficiario'       => $ben->tipo_beneficiario ?? 'DIRECTO',
+                            'cedula'                  => $ben->cedula_identidad ?? '',
+                            'nombres_apellidos'       => $ben->nombres_apellidos ?: ($ben->grupo_comunidad_entidad ?? ''),
+                            'sexo'                    => $ben->sexo ?? '',
+                            'edad'                    => $ben->edad ?? '',
+                            'tiene_discapacidad'      => (bool) $ben->tiene_discapacidad,
+                            'tipo_grado_discapacidad' => $ben->tipo_grado_discapacidad ?? '',
+                            'pueblo_nacionalidad'     => $ben->pueblo_nacionalidad ?? '',
+                            'movilidad_humana'        => (bool) $ben->movilidad_humana,
+                            'provincia'               => $ben->provincia->detalle ?? '-',
+                            'canton'                  => $ben->canton->detalle ?? '-',
+                            'parroquia'               => $ben->parroquia->parroquia ?? '-',
+                            'cantidad'                => (int) ($ben->cantidad ?? 1),
+                            'beneficio_recibido'      => $ben->beneficio_recibido ?? '',
+                        ];
+                    })
                 : collect();
 
-            // 7. Evidencias con fecha estampada dentro de la imagen
+            // 9. Rúbricas de evaluación
+            $evaluacionesRubrica = collect();
+            if ($informeId && Schema::hasTable('invi_informe_evaluaciones_rubrica')) {
+                $evaluacionesRubrica = DB::table('invi_informe_evaluaciones_rubrica')
+                    ->where('informe_id', $informeId)
+                    ->get();
+            }
+
+            // 10. Evidencias fotográficas
             $evidencias = $informeId
                 ? Invi_informe_evidencias::where('informe_id', $informeId)
                     ->get()
                     ->map(function ($ev) {
                         $rutaOriginal = ltrim((string) $ev->ruta_archivo, '/');
-                        $ev->base64_src = null;
-                        $ev->fecha_formateada = $ev->fecha_impronta_foto
-                            ? Carbon::parse($ev->fecha_impronta_foto)->format('d/m/Y H:i')
-                            : '';
-
+                        $base64Src = null;
                         $ext = strtolower(pathinfo($rutaOriginal, PATHINFO_EXTENSION));
                         $esImagen = strtoupper((string) $ev->tipo_archivo) === 'IMAGEN'
                             || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
@@ -802,116 +973,154 @@ class DocenteInformesController extends Controller
                                     if (Storage::disk($disco)->exists($candidata)) {
                                         $contenido = Storage::disk($disco)->get($candidata);
                                         $mime = in_array($ext, ['jpg', 'jpeg']) ? 'image/jpeg' : 'image/png';
-                                        $ev->base64_src = $this->estamparFechaEnImagen(
-                                            $contenido,
-                                            $ev->fecha_formateada,
-                                            $mime
-                                        );
+                                        $base64Src = 'data:' . $mime . ';base64,' . base64_encode($contenido);
                                         break 2;
                                     }
                                 }
                             }
                         }
 
-                        return $ev;
+                        return [
+                            'tipo_archivo'         => $ev->tipo_archivo,
+                            'nombre_archivo'       => basename($rutaOriginal),
+                            'base64_src'           => $base64Src,
+                            'fecha_formateada'     => $ev->fecha_impronta_foto
+                                ? Carbon::parse($ev->fecha_impronta_foto)->format('d/m/Y H:i')
+                                : '',
+                            'descripcion_pie_foto' => $ev->descripcion_pie_foto ?? '',
+                            'coordenadas_lat_lng'  => $ev->coordenadas_lat_lng ?? '',
+                        ];
                     })
                 : collect();
 
-            // 8. Membretes originales leídos con Storage (sin pérdida de calidad)
+            // 11. Membretes institucionales
             $fondoVertical = $this->obtenerFondoMembreteBase64('vertical');
             $fondoHorizontal = $this->obtenerFondoMembreteBase64('horizontal') ?? $fondoVertical;
 
-            $datosOperativos = [
-                'programa_nombre'              => $nombrePrograma,
-                'facultad_nombre'              => $facultadNombre,
-                'carrera_nombre'               => $carreraNombre,
-                'mes_nombre'                   => $mesNombre,
-                'director_nombre'              => $directorNombre,
-                'subdirector_nombre'           => $subdirectorNombre,
-                'docente_tutor_nombre'         => $docenteTutorNombre,
-                'actividades_seguimiento'      => $seguimientoOrdenado,
-                'actividades_docentes'         => $docentesUnicos,
-                'detalle_actividades_docentes' => $detalleActividadesDocentes,
-                'asistencia_estudiantes'       => $estudiantesParticipantes,
-                'beneficiarios'                => $beneficiariosCompleto,
-                'evidencias'                   => $evidencias,
-            ];
-
-            $vistaBlade = $hab->plantilla->plantilla_blade;
-            if (empty($vistaBlade) || !view()->exists($vistaBlade)) {
-                $vistaBlade = 'pdf.anexos.generico_dinamico';
-            }
-
-            // 9. Renderizar cada bloque en su orientación real (portrait / landscape) usando la misma vista Blade
-            $bloquesRender = [
-                ['seccion' => 'portada',       'orientacion' => 'portrait'],
-                ['seccion' => 'actividades',   'orientacion' => 'landscape'],
-                ['seccion' => 'monitoreo',     'orientacion' => 'landscape'],
-                ['seccion' => 'narrativa',     'orientacion' => 'portrait'],
-                ['seccion' => 'estudiantes',   'orientacion' => 'landscape'],
-                ['seccion' => 'beneficiarios', 'orientacion' => 'landscape'],
-            ];
-
-            if ($evidencias->isNotEmpty()) {
-                $bloquesRender[] = ['seccion' => 'anexos', 'orientacion' => 'portrait'];
-            }
-
-            $pdfsParciales = [];
-            foreach ($bloquesRender as $bloque) {
-                $dompdf = app('dompdf.wrapper');
-                $dompdf->setOption('isHtml5ParserEnabled', true);
-                $dompdf->setOption('isRemoteEnabled', true);
-                $dompdf->setOption('dpi', 96);
-
-                $dompdf->loadView($vistaBlade, [
-                    'habilitacion'          => $hab,
-                    'proyecto'              => $hab->proyecto,
-                    'plantilla'             => $hab->plantilla,
-                    'variables'             => $variables,
-                    'campos'                => $camposOrdenados,
-                    'datos_operativos'      => $datosOperativos,
-                    'fondoVerticalBase64'   => $fondoVertical,
-                    'fondoHorizontalBase64' => $fondoHorizontal,
-                    'seccionRender'         => $bloque['seccion'],
-                    'orientacionRender'     => $bloque['orientacion'],
-                ])->setPaper('a4', $bloque['orientacion']);
-
-                $pdfsParciales[] = $dompdf->output();
-            }
-
-            $contenidoPdf = $this->combinarPdfsDompdf($pdfsParciales);
-
-            $nombreArchivo = sprintf(
-                '%s_%s_HAB%d.pdf',
-                $hab->plantilla->codigo_formato ?? 'ANEXO',
-                $hab->proyecto->proyect_cod ?? $hab->proyect_id,
-                $hab->id_habilitacion
-            );
-            $rutaRelativa = "vinculacion/pdf_generados/{$hab->proyect_id}/{$nombreArchivo}";
-
-            Storage::disk('local')->put($rutaRelativa, $contenidoPdf);
-
-            $hab->update(['ruta_pdf_generado' => $rutaRelativa]);
-            if ($hab->proyectoFormato) {
-                $hab->proyectoFormato->update(['ruta_pdf_generado' => $rutaRelativa]);
-            }
-
-            return response($contenidoPdf, 200, [
-                'Content-Type'        => 'application/pdf',
-                'Content-Disposition' => "attachment; filename=\"{$nombreArchivo}\"",
+            return response()->json([
+                'error'        => false,
+                'habilitacion' => [
+                    'id_habilitacion'        => $hab->id_habilitacion,
+                    'mes'                    => $hab->mes,
+                    'anio'                   => $hab->anio,
+                    'estado'                 => $hab->estado,
+                    'porcentaje_llenado'     => $hab->porcentaje_llenado,
+                    'observaciones_revision' => $hab->observaciones_revision,
+                    'periodo_lectivo'        => $hab->periodoLectivo->DescPerLec ?? ($hab->idper ?? 'N/A'),
+                ],
+                'plantilla' => [
+                    'codigo_formato' => $hab->plantilla->codigo_formato ?? 'ANEXO',
+                    'nombre_formato' => $hab->plantilla->nombre_formato ?? 'Informe de Vinculación',
+                ],
+                'proyecto'  => $hab->proyecto,
+                'informe'   => $hab->informe,
+                'variables' => $variables,
+                'campos'    => $camposOrdenados,
+                'datos_operativos' => [
+                    'programa_nombre'                => $nombrePrograma,
+                    'facultad_nombre'                => $facultadNombre,
+                    'decano_nombre'                  => $decanoNombre,
+                    'carrera_nombre'                 => $carreraNombre,
+                    'mes_nombre'                     => $mesNombre,
+                    'director_nombre'                => $directorNombre,
+                    'subdirector_nombre'             => $subdirectorNombre,
+                    'docente_tutor_nombre'           => $docenteTutorNombre,
+                    'responsable_vinculacion_nombre' => $responsableVinculacionNombre,
+                    'integrantes'                    => $listaIntegrantes,
+                    'actividades_seguimiento'        => $actividadesSeguimiento,
+                    'actividades_docentes'           => $docentesUnicos,
+                    'detalle_actividades_docentes'   => $detalleActividadesDocentes,
+                    'asistencia_estudiantes'         => $asistenciaEstudiantes,
+                    'beneficiarios'                  => $beneficiarios,
+                    'evaluaciones_rubrica'           => $evaluacionesRubrica,
+                    'evidencias'                     => $evidencias,
+                ],
+                'membretes' => [
+                    'vertical'   => $fondoVertical,
+                    'horizontal' => $fondoHorizontal,
+                ],
             ]);
         } catch (\Throwable $e) {
-            Log::error('Error al generar PDF oficial de vinculación: ' . $e->getMessage(), [
+            Log::error('Error al obtener datos para PDF oficial: ' . $e->getMessage(), [
                 'id_habilitacion' => $idHabilitacion,
                 'linea'           => $e->getLine(),
-                'archivo'         => $e->getFile(),
             ]);
 
             return response()->json([
                 'error'   => true,
-                'mensaje' => 'Error al generar el PDF: ' . $e->getMessage(),
+                'mensaje' => 'Error al obtener los datos del informe: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Formatea el nombre del docente con su título de pregrado (3er nivel) y posgrado (4to nivel).
+     */
+    private function formatearPersonaConTitulo($persona, ?string $fallback = ''): string
+    {
+        if (!$persona) {
+            return (string) $fallback;
+        }
+
+        $esMujer = strtoupper(trim((string) ($persona->GeneroPer ?? ''))) === 'F';
+        $titulos = $persona->titulos ?? collect();
+
+        $tituloGrado = $titulos->first(function ($titulo) {
+            return optional($titulo->nivel)->nv_numnivel == 3;
+        });
+
+        $tituloPosgrado = $titulos->first(function ($titulo) {
+            return optional($titulo->nivel)->nv_numnivel == 4;
+        });
+
+        $prefijoNombre = '';
+        $sufijoNombre = '';
+
+        // Prefijo (3er nivel)
+        if ($tituloGrado) {
+            $textoGrado = mb_strtolower((string) $tituloGrado->ad_titulo, 'UTF-8');
+
+            if (str_contains($textoGrado, 'licencia')) {
+                $prefijoNombre = $esMujer ? 'Lcda.' : 'Lcdo.';
+            } elseif (
+                str_contains($textoGrado, 'ingenier') || str_contains($textoGrado, 'ing.') ||
+                str_contains($textoGrado, 'ingeniería') || str_contains($textoGrado, 'tecnolog')
+            ) {
+                $prefijoNombre = 'Ing.';
+            } elseif (str_contains($textoGrado, 'econom') || str_contains($textoGrado, 'econ.')) {
+                $prefijoNombre = 'Econ.';
+            } elseif (str_contains($textoGrado, 'abogad') || str_contains($textoGrado, 'abg.')) {
+                $prefijoNombre = 'Abg.';
+            } elseif (str_contains($textoGrado, 'arquitect') || str_contains($textoGrado, 'arq.')) {
+                $prefijoNombre = 'Arq.';
+            } else {
+                $prefijoNombre = 'Prof.';
+            }
+        } else {
+            $prefijoNombre = $esMujer ? 'Sra.' : 'Sr.';
+        }
+
+        // Sufijo (4to nivel)
+        if ($tituloPosgrado) {
+            $textoPosgrado = mb_strtolower((string) $tituloPosgrado->ad_titulo, 'UTF-8');
+
+            if (str_contains($textoPosgrado, 'phd') || str_contains($textoPosgrado, 'doctorado') || str_contains($textoPosgrado, 'doctor')) {
+                $sufijoNombre = ', PhD';
+            } elseif (str_contains($textoPosgrado, 'msc') || str_contains($textoPosgrado, 'science') || str_contains($textoPosgrado, 'ciencias')) {
+                $sufijoNombre = ', MSc.';
+            } else {
+                $sufijoNombre = ', Mgtr.';
+            }
+        }
+
+        $nombreRaw = trim(
+            ($persona->NombInfPer ?? '') . ' ' .
+            ($persona->ApellInfPer ?? '') . ' ' .
+            ($persona->ApellMatInfPer ?? '')
+        );
+        $nombresFormateados = mb_convert_case(mb_strtolower($nombreRaw, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+
+        return trim("{$prefijoNombre} {$nombresFormateados}{$sufijoNombre}") ?: (string) $fallback;
     }
 
     private function obtenerFondoMembreteBase64(string $orientacion = 'vertical'): ?string
@@ -942,167 +1151,6 @@ class DocenteInformesController extends Controller
         }
 
         return null;
-    }
-
-    private function estamparFechaEnImagen(string $binario, string $textoFecha, string $mime): string
-    {
-        if ($textoFecha === '' || !function_exists('imagecreatefromstring')) {
-            return 'data:' . $mime . ';base64,' . base64_encode($binario);
-        }
-
-        $img = @imagecreatefromstring($binario);
-        if (!$img) {
-            return 'data:' . $mime . ';base64,' . base64_encode($binario);
-        }
-
-        $anchoOrig = imagesx($img);
-        if ($anchoOrig > 950 && function_exists('imagescale')) {
-            $escalada = @imagescale($img, 950);
-            if ($escalada) {
-                imagedestroy($img);
-                $img = $escalada;
-            }
-        }
-
-        $ancho = imagesx($img);
-        $alto = imagesy($img);
-
-        $fuente = 5;
-        $anchoTexto = imagefontwidth($fuente) * strlen($textoFecha);
-        $altoTexto = imagefontheight($fuente);
-        $paddingX = 10;
-        $paddingY = 6;
-        $margen = 14;
-
-        $x2 = $ancho - $margen;
-        $y2 = $alto - $margen;
-        $x1 = max(4, $x2 - $anchoTexto - ($paddingX * 2));
-        $y1 = max(4, $y2 - $altoTexto - ($paddingY * 2));
-
-        imagealphablending($img, true);
-        $fondoOscuro = imagecolorallocatealpha($img, 0, 0, 0, 55);
-        $blanco = imagecolorallocate($img, 255, 255, 255);
-
-        imagefilledrectangle($img, $x1, $y1, $x2, $y2, $fondoOscuro);
-        imagestring($img, $fuente, $x1 + $paddingX, $y1 + $paddingY, $textoFecha, $blanco);
-
-        ob_start();
-        imagejpeg($img, null, 88);
-        $resultado = ob_get_clean();
-        imagedestroy($img);
-
-        return 'data:image/jpeg;base64,' . base64_encode($resultado ?: $binario);
-    }
-
-    /**
-     * Une múltiples PDFs generados por DomPDF conservando la orientación y el fondo de cada bloque.
-     */
-    private function combinarPdfsDompdf(array $pdfsBinarios): string
-    {
-        if (count($pdfsBinarios) === 1) {
-            return $pdfsBinarios[0];
-        }
-
-        $siguienteId = 3; // 1 = Catalog maestro, 2 = Pages maestro
-        $objetosFinales = [];
-        $kidsMaestros = [];
-
-        foreach ($pdfsBinarios as $pdfData) {
-            preg_match_all('/(?:^|\r?\n)(\d+)\s+0\s+obj\b/', $pdfData, $matches, PREG_OFFSET_CAPTURE);
-            if (empty($matches[0])) {
-                continue;
-            }
-
-            $totalMatches = count($matches[0]);
-            $objetosDoc = [];
-            $mapaIds = [];
-
-            for ($i = 0; $i < $totalMatches; $i++) {
-                $oldId = (int) $matches[1][$i][0];
-                $inicio = $matches[0][$i][1];
-                $fin = ($i + 1 < $totalMatches)
-                    ? $matches[0][$i + 1][1]
-                    : (strpos($pdfData, "\nxref", $inicio) ?: strlen($pdfData));
-
-                $bloque = substr($pdfData, $inicio, $fin - $inicio);
-                $bloque = preg_replace('/^\s*\d+\s+0\s+obj\s*/', '', $bloque);
-                $bloque = preg_replace('/\s*endobj\s*$/', '', $bloque);
-
-                $posStream = strpos($bloque, 'stream');
-                if ($posStream !== false && preg_match('/<<.*?>>/s', substr($bloque, 0, $posStream))) {
-                    $dict = substr($bloque, 0, $posStream);
-                    $streamPart = substr($bloque, $posStream);
-                } else {
-                    $dict = $bloque;
-                    $streamPart = '';
-                }
-
-                $objetosDoc[$oldId] = [
-                    'dict'   => $dict,
-                    'stream' => $streamPart,
-                ];
-                $mapaIds[$oldId] = $siguienteId++;
-            }
-
-            foreach ($objetosDoc as $oldId => $obj) {
-                $dict = $obj['dict'];
-
-                // Omitir el Catalog y el nodo raíz Pages de cada sub-PDF
-                if (preg_match('/\/Type\s*\/Catalog\b/', $dict) || preg_match('/\/Type\s*\/Pages\b/', $dict)) {
-                    continue;
-                }
-
-                $newId = $mapaIds[$oldId];
-
-                // Reescribir referencias internas del sub-PDF
-                $dict = preg_replace_callback('/\b(\d+)\s+0\s+R\b/', function ($m) use ($mapaIds) {
-                    $ref = (int) $m[1];
-                    return isset($mapaIds[$ref]) ? ($mapaIds[$ref] . ' 0 R') : $m[0];
-                }, $dict);
-
-                // Si es una hoja (/Type /Page), apuntar su /Parent al nodo Pages maestro (2 0 R)
-                if (preg_match('/\/Type\s*\/Page\b(?!s)/', $dict)) {
-                    $dict = preg_replace('/\/Parent\s+\d+\s+0\s+R/', '/Parent 2 0 R', $dict);
-                    $kidsMaestros[] = "{$newId} 0 R";
-                }
-
-                $objetosFinales[$newId] = trim($dict)
-                    . ($obj['stream'] !== '' ? "\n" . trim($obj['stream']) : '');
-            }
-        }
-
-        ksort($objetosFinales);
-
-        $salida = "%PDF-1.7\n%\xE2\xE3\xCF\xD3\n";
-        $offsets = [];
-
-        $offsets[1] = strlen($salida);
-        $salida .= "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
-
-        $offsets[2] = strlen($salida);
-        $kidsStr = implode(' ', $kidsMaestros);
-        $countPages = count($kidsMaestros);
-        $salida .= "2 0 obj\n<< /Type /Pages /Kids [ {$kidsStr} ] /Count {$countPages} >>\nendobj\n";
-
-        foreach ($objetosFinales as $id => $cuerpo) {
-            $offsets[$id] = strlen($salida);
-            $salida .= "{$id} 0 obj\n{$cuerpo}\nendobj\n";
-        }
-
-        $maxId = empty($offsets) ? 2 : max(array_keys($offsets));
-        $xrefOffset = strlen($salida);
-        $salida .= "xref\n0 " . ($maxId + 1) . "\n";
-        $salida .= "0000000000 65535 f \r\n";
-
-        for ($id = 1; $id <= $maxId; $id++) {
-            $off = $offsets[$id] ?? 0;
-            $salida .= sprintf("%010d 00000 n \r\n", $off);
-        }
-
-        $salida .= "trailer\n<< /Size " . ($maxId + 1) . " /Root 1 0 R >>\n";
-        $salida .= "startxref\n{$xrefOffset}\n%%EOF";
-
-        return $salida;
     }
 
     public function subirPdfFirmado(Request $request, $idHabilitacion)
