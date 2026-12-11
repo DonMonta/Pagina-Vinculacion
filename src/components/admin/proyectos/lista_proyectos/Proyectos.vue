@@ -315,6 +315,31 @@
                                         <path d="M9 15l3 3 3-3"></path>
                                     </svg>
                                 </button>
+                                <button v-if="post.proyect_aprobado != 1"
+                                    @click="abrirModalAprobacion(post)"
+                                    class="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors flex items-center justify-center"
+                                    title="Aprobar Proyecto y Registrar Resolución">
+                                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                        <path d="M9 12l2 2 4-4"></path>
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                    </svg>
+                                </button>
+
+                                <!-- Botón Generar Certificado de Aprobación PDF (cuando proyect_aprobado == 1) -->
+                                <button v-else
+                                    @click="PDFCertificadoAprobacion(post.proyect_id)"
+                                    :disabled="botonCargando === 'cert_aprob_' + post.proyect_id"
+                                    class="p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center"
+                                    title="Generar Certificado de Aprobación (PDF)">
+                                    <svg v-if="botonCargando === 'cert_aprob_' + post.proyect_id" class="animate-spin h-5 w-5 text-emerald-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    <svg v-else width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                        <circle cx="12" cy="8" r="7"></circle>
+                                        <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                                    </svg>
+                                </button>
                                 
                             </div>
                         </td>
@@ -349,6 +374,182 @@
             <button class="btn btn-primary text-white text-xs px-4 py-2" @click="actualizar" :disabled="cargando">
                 {{ cargando ? 'Cargando...' : 'Actualizar Lista' }}
             </button>
+        </div>
+        <!-- Modal de Aprobación de Proyecto y Registro de Resolución -->
+        <div v-if="showModalAprobacion"
+            class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 z-99999">
+            <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col border border-gray-100 dark:border-gray-800">
+                
+                <!-- Header -->
+                <div class="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-emerald-50/50 dark:bg-emerald-950/20">
+                    <div>
+                        <h3 class="text-lg font-bold text-emerald-800 dark:text-emerald-300">
+                            Aprobación de Proyecto y Registro de Resolución
+                        </h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            Confirme los datos del proyecto y complete la información de la resolución oficial.
+                        </p>
+                    </div>
+                    <button @click="cerrarModalAprobacion" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">✕</button>
+                </div>
+
+                <!-- Body -->
+                <div class="p-6 overflow-y-auto custom-scrollbar space-y-5">
+                    <!-- Resumen del Proyecto -->
+                    <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                Datos del Proyecto a Aprobar
+                            </span>
+                            <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                                {{ proyectoAprobar?.proyect_cod || 'S/C' }}
+                            </span>
+                        </div>
+                        <p class="text-sm font-bold text-gray-800 dark:text-white">
+                            {{ proyectoAprobar?.proyect_nombre }}
+                        </p>
+                        <p class="text-xs text-gray-600 dark:text-gray-300 italic" v-if="proyectoAprobar?.proyect_titulo">
+                            Título: {{ proyectoAprobar?.proyect_titulo }}
+                        </p>
+                        <div class="flex flex-wrap gap-4 pt-1 text-[11px] text-gray-500">
+                            <span><b>Inicio:</b> {{ proyectoAprobar?.fechainicio || 'No definido' }}</span>
+                            <span><b>Fin:</b> {{ proyectoAprobar?.fechafin || 'No definido' }}</span>
+                            <span><b>Duración:</b> {{ proyectoAprobar?.proyect_duracion_mes || '---' }} meses</span>
+                        </div>
+                    </div>
+
+                    <!-- Formulario de Resolución -->
+                    <form @submit.prevent="confirmarAprobacionProyecto" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Nro. Resolución <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" v-model="formResolucion.numero_resolucion" required
+                                    placeholder="Ej: UTLVTE-096-2024"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Fecha de Emisión <span class="text-red-500">*</span>
+                                </label>
+                                <input type="date" v-model="formResolucion.fecha_emision" required
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Año Autorizado Ejecución <span class="text-red-500">*</span>
+                                </label>
+                                <input type="number" min="2020" max="2050" v-model="formResolucion.anio_ejecucion" required
+                                    placeholder="Ej: 2025"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Estado / Aprobación <span class="text-red-500">*</span>
+                                </label>
+                                <select v-model="formResolucion.estado_aprobacion" required
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                                    <option value="APROBADO">APROBADO</option>
+                                    <option value="APROBADO CON OBSERVACIONES">APROBADO CON OBSERVACIONES</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Tipo de Sesión <span class="text-red-500">*</span>
+                                </label>
+                                <select v-model="formResolucion.tipo_sesion" required
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                                    <option value="">Seleccione...</option>
+                                    <option value="ORDINARIA">ORDINARIA</option>
+                                    <option value="EXTRAORDINARIA">EXTRAORDINARIA</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Órgano que Aprueba <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" v-model="formResolucion.organo_aprueba" required
+                                    placeholder="Consejo Superior Universitario"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+                        </div>
+
+                        <!-- Elaborado por (Departamento o Persona) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Elaborado por (Tipo) <span class="text-red-500">*</span>
+                                </label>
+                                <select v-model="formResolucion.elaborado_tipo" required
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                                    <option value="DEPARTAMENTO">Departamento</option>
+                                    <option value="PERSONA">Persona</option>
+                                </select>
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    {{ formResolucion.elaborado_tipo === 'DEPARTAMENTO' ? 'Nombre del Departamento que elaboró' : 'Nombre de la Persona que elaboró' }} <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" v-model="formResolucion.elaborado_por" required
+                                    :placeholder="formResolucion.elaborado_tipo === 'DEPARTAMENTO' ? 'Ej: Dirección de Vinculación con la Sociedad' : 'Ej: Ing. Juan Pérez, MSc.'"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+                        </div>
+
+                        <!-- Revisado por y Aprobado por -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Revisado por <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" v-model="formResolucion.revisado_por" required
+                                    placeholder="Nombre / Cargo de quien revisó"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                    Aprobado por <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" v-model="formResolucion.aprobado_por" required
+                                    placeholder="Ej: Consejo Superior Universitario / Rectorado"
+                                    class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                                Observaciones (Opcional)
+                            </label>
+                            <textarea v-model="formResolucion.observaciones" rows="2"
+                                placeholder="Notas adicionales de la sesión o resolución..."
+                                class="w-full border border-gray-300 dark:border-gray-700 rounded-lg p-2.5 text-sm bg-white dark:bg-gray-800 dark:text-white"></textarea>
+                        </div>
+
+                        <!-- Footer Botones -->
+                        <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-3">
+                            <button type="button" @click="cerrarModalAprobacion"
+                                class="px-4 py-2 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">
+                                Cancelar
+                            </button>
+                            <button type="submit" :disabled="guardandoAprobacion"
+                                class="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-lg shadow-emerald-100 dark:shadow-none disabled:opacity-50 transition-all flex items-center gap-2">
+                                <span v-if="guardandoAprobacion" class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
+                                {{ guardandoAprobacion ? 'Registrando...' : '¿Aprobar este proyecto?' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
         <div v-if="showModalDetalles"
             class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 z-99999">
@@ -6062,6 +6263,8 @@ import Modal from '@/components/Modal/Modal.vue'
 import { mostraralertas2, enviarsolig } from '@/assets/js/function/funciones';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import Swal from 'sweetalert2';
+import fondoCertificadoImg from '@/assets/imagespdf/fondo.png';
 
 export default {
     data() {
@@ -6354,6 +6557,22 @@ export default {
             },
             selectedConvocatoria: '',
             listaConvocatorias: [],
+            showModalAprobacion: false,
+            guardandoAprobacion: false,
+            proyectoAprobar: null,
+            formResolucion: {
+                numero_resolucion: '',
+                fecha_emision: '',
+                anio_ejecucion: new Date().getFullYear(),
+                estado_aprobacion: 'APROBADO',
+                organo_aprueba: 'Consejo Superior Universitario',
+                tipo_sesion: '',
+                elaborado_tipo: 'DEPARTAMENTO',
+                elaborado_por: 'Dirección de Vinculación con la Sociedad',
+                revisado_por: '',
+                aprobado_por: 'Consejo Superior Universitario',
+                observaciones: '',
+            },
         };
     },
     watch: {
@@ -13268,6 +13487,211 @@ export default {
                 mostraralertas2("Error al generar el archivo CSV.", "error");
             } finally {
                 this.descargandoCSVProyectos = false;
+            }
+        },
+        abrirModalAprobacion(post) {
+            this.proyectoAprobar = post;
+            this.formResolucion = {
+                numero_resolucion: '',
+                fecha_emision: new Date().toISOString().slice(0, 10),
+                anio_ejecucion: new Date().getFullYear(),
+                estado_aprobacion: 'APROBADO',
+                organo_aprueba: 'Consejo Superior Universitario',
+                tipo_sesion: '',
+                elaborado_tipo: 'DEPARTAMENTO',
+                elaborado_por: 'Dirección de Vinculación con la Sociedad',
+                revisado_por: '',
+                aprobado_por: 'Consejo Superior Universitario',
+                observaciones: '',
+            };
+            this.showModalAprobacion = true;
+        },
+
+        cerrarModalAprobacion() {
+            this.showModalAprobacion = false;
+            this.proyectoAprobar = null;
+        },
+
+        async confirmarAprobacionProyecto() {
+            if (!this.proyectoAprobar) return;
+
+            const confirm = await Swal.fire({
+                title: '¿Confirmar aprobación?',
+                text: `Se aprobará el proyecto "${this.proyectoAprobar.proyect_nombre}" con Resolución Nro. ${this.formResolucion.numero_resolucion}.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#059669',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Sí, aprobar proyecto',
+                cancelButtonText: 'Cancelar',
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            this.guardandoAprobacion = true;
+            try {
+                const id = this.proyectoAprobar.proyect_id;
+                const { data } = await API.post(`${this.baseUrl}/proyectos/${id}/aprobar`, this.formResolucion);
+
+                if (data.status) {
+                    // Actualizar el estado del proyecto en la tabla reactiva
+                    if (Array.isArray(this.filteredarray)) {
+                        const idx = this.filteredarray.findIndex((p) => p.proyect_id === id);
+                        if (idx !== -1) {
+                            this.filteredarray[idx].proyect_aprobado = 1;
+                            this.filteredarray[idx].resolucion_aprobacion = data.resolucion;
+                        }
+                    }
+                    // Si manejas también un arreglo maestro (ej. this.posts), lo sincroniza
+                    if (Array.isArray(this.posts)) {
+                        const idxPost = this.posts.findIndex((p) => p.proyect_id === id);
+                        if (idxPost !== -1) {
+                            this.posts[idxPost].proyect_aprobado = 1;
+                            this.posts[idxPost].resolucion_aprobacion = data.resolucion;
+                        }
+                    }
+
+                    this.cerrarModalAprobacion();
+                    Swal.fire('¡Aprobado!', data.message, 'success');
+                }
+            } catch (error) {
+                const msg = error.response?.data?.message || 'Ocurrió un error al registrar la aprobación.';
+                Swal.fire('Error', msg, 'error');
+            } finally {
+                this.guardandoAprobacion = false;
+            }
+        },
+
+        cargarImagenBase64(url) {
+            return new Promise((resolve, reject) => {
+                if (!url) return resolve(null);
+                if (url.startsWith('data:image')) return resolve(url);
+                const img = new Image();
+                img.crossOrigin = 'Anonymous';
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.onerror = reject;
+                img.src = url;
+            });
+        },
+
+        async PDFCertificadoAprobacion(proyectId) {
+            this.botonCargando = 'cert_aprob_' + proyectId;
+            try {
+                const { data: resp } = await API.get(`${this.baseUrl}/proyectos/${proyectId}/certificado-aprobacion`);
+                if (!resp.status) {
+                    Swal.fire('Atención', resp.message, 'warning');
+                    return;
+                }
+
+                const info = resp.data;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                const pageWidth = doc.internal.pageSize.getWidth();   // 210 mm
+                const pageHeight = doc.internal.pageSize.getHeight(); // 297 mm
+
+                // 1. Pintar imagen de fondo institucional (encabezado + pie de página)
+                const bgData = await this.cargarImagenBase64(fondoCertificadoImg);
+                if (bgData) {
+                    doc.addImage(bgData, 'PNG', 0, 0, pageWidth, pageHeight);
+                }
+
+                // 2. Título del Certificado
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(11.5);
+                doc.setTextColor(0, 0, 0);
+                doc.text('CERTIFICADO DE APROBACIÓN DEL PROYECTO DE VINCULACIÓN CON LA', pageWidth / 2, 58, { align: 'center' });
+                doc.text('SOCIEDAD', pageWidth / 2, 63.5, { align: 'center' });
+
+                // 3. Párrafo Introductorio Justificado
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10.5);
+                const textoIntro = `El ${info.resolucion.organo_aprueba} de la Universidad Técnica Luis Vargas Torres de Esmeraldas, mediante Resolución Nro. ${info.resolucion.numero_resolucion}, emitida el ${info.resolucion.fecha_emision_texto}, certifica la aprobación del siguiente proyecto de vinculación, el cual está autorizado para su ejecución a partir del año ${info.resolucion.anio_ejecucion}.`;
+
+                const marginX = 20;
+                const maxLineWidth = pageWidth - marginX * 2;
+                const lineasIntro = doc.splitTextToSize(textoIntro, maxLineWidth);
+                doc.text(lineasIntro, marginX, 74, { align: 'justify', maxWidth: maxLineWidth });
+
+                // 4. Armar bloque de Equipo del Proyecto
+                const lineasEquipo = [];
+                if (info.equipo.director) {
+                    lineasEquipo.push(`${info.equipo.director.etiqueta}: ${info.equipo.director.nombre}`);
+                }
+                if (info.equipo.subdirector) {
+                    lineasEquipo.push(`${info.equipo.subdirector.etiqueta}: ${info.equipo.subdirector.nombre}`);
+                }
+                if (info.equipo.docentes && info.equipo.docentes.length > 0) {
+                    lineasEquipo.push('');
+                    lineasEquipo.push('Docentes participantes:');
+                    info.equipo.docentes.forEach((d) => lineasEquipo.push(d));
+                }
+                if (info.equipo.estudiantes && info.equipo.estudiantes.length > 0) {
+                    lineasEquipo.push('');
+                    lineasEquipo.push('Estudiantes participantes:');
+                    info.equipo.estudiantes.forEach((e) => lineasEquipo.push(e));
+                }
+
+                // 5. Tabla Estructurada
+                autoTable(doc, {
+                    startY: 74 + lineasIntro.length * 5.2 + 5,
+                    margin: { left: marginX, right: marginX, bottom: 35 },
+                    theme: 'grid',
+                    styles: {
+                        font: 'helvetica',
+                        fontSize: 9.5,
+                        textColor: [20, 20, 20],
+                        lineColor: [180, 180, 180],
+                        lineWidth: 0.25,
+                        cellPadding: 3,
+                        fillColor: false, // Transparente sobre la marca de agua del fondo
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 50, fontStyle: 'bold', valign: 'middle' },
+                        1: { cellWidth: maxLineWidth - 50, fontStyle: 'normal', valign: 'middle' },
+                    },
+                    body: [
+                        ['NOMBRE DEL PROYECTO', info.proyect_nombre || ''],
+                        ['TÍTULO DEL PROYECTO', info.proyect_titulo || ''],
+                        ['EQUIPO DEL PROYECTO', lineasEquipo.join('\n')],
+                        ['PERIODO DE EJECUCIÓN', `${info.duracion_meses || 0} meses`],
+                    ],
+                    didDrawPage: (hookData) => {
+                        if (hookData.pageNumber > 1 && bgData) {
+                            doc.addImage(bgData, 'PNG', 0, 0, pageWidth, pageHeight);
+                        }
+                    },
+                });
+
+                // 6. Firma del Director/Directora de Vinculación con la Sociedad
+                let firmaY = doc.lastAutoTable.finalY + 26;
+                if (firmaY > pageHeight - 42) {
+                    doc.addPage();
+                    if (bgData) doc.addImage(bgData, 'PNG', 0, 0, pageWidth, pageHeight);
+                    firmaY = 70;
+                }
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(10);
+                doc.text(info.director_vinculacion.nombre, pageWidth / 2, firmaY, { align: 'center' });
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                doc.text(info.director_vinculacion.cargo, pageWidth / 2, firmaY + 5, { align: 'center' });
+
+                // 7. Descargar PDF
+                const nombreArchivo = `Certificado_Aprobacion_${(info.proyect_nombre || info.proyect_cod || 'Proyecto').substring(0, 60)}.pdf`;
+                doc.save(nombreArchivo);
+            } catch (error) {
+                console.error(error);
+                Swal.fire('Error', 'No se pudo generar el Certificado de Aprobación.', 'error');
+            } finally {
+                this.botonCargando = null;
             }
         },
 

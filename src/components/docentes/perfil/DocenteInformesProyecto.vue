@@ -64,9 +64,176 @@
           <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
             Informes y Anexos del Proyecto
           </h4>
-          <p class="text-[12px] text-gray-500 italic mb-6">
+          <p class="text-[12px] text-gray-500 italic mb-5">
             Solo el Director(a) del proyecto puede llenar informes, corregir observaciones, generar PDF aprobados y subir documentos firmados.
           </p>
+
+          <!-- BARRA DE FILTROS POR ESTADO, PERÍODO, MES Y MIS INFORMES ASIGNADOS -->
+          <div
+            v-if="proyectos.length > 0"
+            class="p-4 mb-6 rounded-2xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 space-y-4"
+          >
+            <!-- Pestañas de Estado -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                @click="filtroEstado = 'TODOS'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                :class="
+                  filtroEstado === 'TODOS'
+                    ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-700'
+                "
+              >
+                <span>Todos</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-black/10 dark:bg-white/15">
+                  {{ contadoresEstado.TODOS }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                @click="filtroEstado = 'PENDIENTES'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                :class="
+                  filtroEstado === 'PENDIENTES'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 dark:bg-gray-900 dark:text-blue-300 dark:border-blue-900'
+                "
+              >
+                <span>Pendientes por llenar</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                  {{ contadoresEstado.PENDIENTES }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                @click="filtroEstado = 'CORREGIR'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                :class="
+                  filtroEstado === 'CORREGIR'
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 dark:bg-gray-900 dark:text-amber-300 dark:border-amber-900'
+                "
+              >
+                <span>Reenviados para corregir</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  {{ contadoresEstado.CORREGIR }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                @click="filtroEstado = 'REVISION'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                :class="
+                  filtroEstado === 'REVISION'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50 dark:bg-gray-900 dark:text-indigo-300 dark:border-indigo-900'
+                "
+              >
+                <span>Pendientes de revisión</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                  {{ contadoresEstado.REVISION }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                @click="filtroEstado = 'LISTOS'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                :class="
+                  filtroEstado === 'LISTOS'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 dark:bg-gray-900 dark:text-emerald-300 dark:border-emerald-900'
+                "
+              >
+                <span>Para imprimir y firmar</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                  {{ contadoresEstado.LISTOS }}
+                </span>
+              </button>
+            </div>
+
+            <!-- Selectores: Período Lectivo, Mes y Mis Informes Asignados -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end pt-2 border-t border-gray-200/70 dark:border-gray-700">
+              <div class="lg:col-span-3">
+                <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                  Período Lectivo
+                </label>
+                <select
+                  v-model="filtroPeriodo"
+                  class="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                >
+                  <option value="">Todos los períodos</option>
+                  <option
+                    v-for="per in periodosLectivos"
+                    :key="per.idper"
+                    :value="per.idper"
+                  >
+                    {{ per.DescPerLec || per.descperlec || per.periodo || per.idper }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-2">
+                <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                  Mes del Informe
+                </label>
+                <select
+                  v-model="filtroMes"
+                  class="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                >
+                  <option value="">Todos los meses</option>
+                  <option v-for="(mes, idx) in meses" :key="idx + 1" :value="idx + 1">
+                    {{ mes }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-4">
+                <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                  Proyecto / Mis Informes Asignados
+                </label>
+                <select
+                  v-model="filtroProyecto"
+                  class="h-9 w-full rounded-xl border border-gray-300 bg-white px-3 text-xs text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                >
+                  <option value="">Todos mis proyectos ({{ proyectos.length }})</option>
+                  <option
+                    v-for="p in proyectos"
+                    :key="p.proyect_id"
+                    :value="p.proyect_id"
+                  >
+                    [{{ p.proyect_cod }}] {{ p.proyect_titulo }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-3 flex flex-wrap items-center justify-between lg:justify-end gap-2">
+                <label class="inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 cursor-pointer select-none">
+                  <input
+                    v-model="filtroSoloDirector"
+                    type="checkbox"
+                    class="rounded text-green-600 focus:ring-green-500"
+                  />
+                  <span class="text-xs font-semibold text-gray-700 dark:text-gray-200">
+                    Solo asignados (Director/a)
+                  </span>
+                </label>
+
+                <button
+                  v-if="hayFiltrosActivos"
+                  type="button"
+                  @click="limpiarFiltros"
+                  class="h-9 px-3 rounded-xl text-xs font-semibold text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 dark:bg-red-950/40 dark:border-red-800 dark:text-red-300"
+                >
+                  Limpiar
+                </button>
+              </div>
+            </div>
+          </div>
 
           <div
             v-if="proyectos.length === 0"
@@ -78,9 +245,28 @@
             </p>
           </div>
 
+          <div
+            v-else-if="proyectosFiltrados.length === 0"
+            class="flex flex-col items-center justify-center py-10 px-4 bg-gray-50 border-2 border-dashed border-gray-200 rounded-xl dark:bg-gray-800/50 dark:border-gray-700 space-y-2"
+          >
+            <h5 class="text-sm font-semibold text-gray-800 dark:text-white">
+              No se encontraron informes con los filtros seleccionados
+            </h5>
+            <p class="text-xs text-gray-500 dark:text-gray-400 text-center max-w-md">
+              Prueba cambiando el estado, período, mes o limpia los filtros activos para ver todos tus informes.
+            </p>
+            <button
+              type="button"
+              @click="limpiarFiltros"
+              class="mt-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-green-600 hover:bg-green-700"
+            >
+              Limpiar Filtros
+            </button>
+          </div>
+
           <div v-else class="space-y-6">
             <div
-              v-for="proyecto in proyectos"
+              v-for="proyecto in proyectosFiltrados"
               :key="proyecto.proyect_id"
               class="p-6 transition-all duration-300 bg-white border border-gray-200 rounded-2xl shadow-sm dark:bg-gray-800 dark:border-gray-700"
             >
@@ -120,11 +306,11 @@
               <!-- Listado de Informes Habilitados -->
               <div class="mt-5">
                 <h6 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">
-                  Informes Habilitados y Entregas ({{ (proyecto.habilitaciones || []).length }})
+                  Informes Habilitados y Entregas ({{ proyecto.habilitacionesFiltradas.length }})
                 </h6>
 
                 <div
-                  v-if="!proyecto.habilitaciones || proyecto.habilitaciones.length === 0"
+                  v-if="proyecto.habilitacionesFiltradas.length === 0"
                   class="p-6 text-center rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-dashed border-gray-200 dark:border-gray-700"
                 >
                   <p class="text-xs text-gray-500 dark:text-gray-400">
@@ -134,7 +320,7 @@
 
                 <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div
-                    v-for="hab in proyecto.habilitaciones"
+                    v-for="hab in proyecto.habilitacionesFiltradas"
                     :key="hab.id_habilitacion"
                     class="flex flex-col justify-between p-4 rounded-xl border transition-all"
                     :class="
@@ -1000,7 +1186,7 @@
               </div>
             </div>
 
-            <!-- COLUMNA DERECHA (6 cols): ESTUDIANTES PARTICIPANTES (invi_informe_asistencia_estudiantes) -->
+            <!-- COLUMNA DERECHA (6 cols): ESTUDIANTES PARTICIPANTES -->
             <div class="lg:col-span-6 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div>
@@ -1162,7 +1348,7 @@
           </div>
 
           <!-- =============================================================== -->
-          <!-- TAB 4: BENEFICIARIOS (invi_informe_beneficiarios)               -->
+          <!-- TAB 4: BENEFICIARIOS                                            -->
           <!-- =============================================================== -->
           <div v-show="tabFormulario === 'beneficiarios'" class="space-y-4">
             <div class="flex flex-wrap justify-between items-center gap-2">
@@ -1210,7 +1396,7 @@
                 </button>
               </div>
 
-              <!-- Fila 1: Tipo, Cédula, Nombres y Apellidos, Sexo, Edad -->
+              <!-- Fila 1 -->
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <div class="md:col-span-2">
                   <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Tipo *</label>
@@ -1275,7 +1461,7 @@
                 </div>
               </div>
 
-              <!-- Fila 2: Pueblo/Nacionalidad, Discapacidad, Grado Discapacidad, Movilidad Humana, Cantidad Personas -->
+              <!-- Fila 2 -->
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
                 <div class="md:col-span-3">
                   <label class="block text-[11px] text-gray-500 mb-1">Pueblo / Nacionalidad</label>
@@ -1344,7 +1530,7 @@
                 </div>
               </div>
 
-              <!-- Fila 3: Provincia -> Cantón -> Parroquia -->
+              <!-- Fila 3 -->
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <div class="md:col-span-4">
                   <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">Provincia</label>
@@ -1403,7 +1589,7 @@
                 </div>
               </div>
 
-              <!-- Fila 4: Grupo/Comunidad/Entidad y Beneficio Generado -->
+              <!-- Fila 4 -->
               <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <div class="md:col-span-5">
                   <label class="block text-[11px] text-gray-500 mb-1">Grupo / Comunidad / Entidad</label>
@@ -1635,7 +1821,7 @@
     </Modal>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 2: CREAR NUEVA SUBACTIVIDAD (PASO 1: ACTIVIDAD, PASO 2: DATOS)  -->
+    <!-- MODAL 2: CREAR NUEVA SUBACTIVIDAD                                     -->
     <!-- ===================================================================== -->
     <Modal v-if="modalSubactividadAbierto" @close="modalSubactividadAbierto = false">
       <template #body>
@@ -1654,7 +1840,6 @@
           </div>
 
           <form @submit.prevent="guardarNuevaSubactividad" class="space-y-3.5">
-            <!-- PASO 1: SELECCIONAR PRIMERO LA ACTIVIDAD PRINCIPAL -->
             <div>
               <label class="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
                 1. Seleccione la Actividad Principal <span class="text-red-500">*</span>
@@ -1676,7 +1861,6 @@
               </select>
             </div>
 
-            <!-- Resumen de límites de la actividad seleccionada -->
             <div
               v-if="actividadPadreSeleccionada"
               class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs space-y-1"
@@ -1692,7 +1876,6 @@
               </p>
             </div>
 
-            <!-- PASO 2: DATOS DE LA SUBACTIVIDAD (Se habilita al elegir la actividad) -->
             <div v-if="formSubactividad.id_actividades" class="space-y-3 pt-1">
               <div>
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
@@ -1842,6 +2025,14 @@ export default {
       habilitaredit: false,
       intervaloTiempoReal: null,
 
+      // Filtros de vista principal
+      periodosLectivos: [],
+      filtroEstado: "TODOS",
+      filtroPeriodo: "",
+      filtroMes: "",
+      filtroProyecto: "",
+      filtroSoloDirector: false,
+
       // Modal Llenado
       modalLlenadoAbierto: false,
       formularioData: null,
@@ -1904,6 +2095,87 @@ export default {
     getProyectosDetalles() {
       return this.$store?.getters?.getProyectosDetalles || [];
     },
+    hayFiltrosActivos() {
+      return (
+        this.filtroEstado !== "TODOS" ||
+        this.filtroPeriodo !== "" ||
+        this.filtroMes !== "" ||
+        this.filtroProyecto !== "" ||
+        this.filtroSoloDirector
+      );
+    },
+    contadoresEstado() {
+      const conteo = {
+        TODOS: 0,
+        PENDIENTES: 0,
+        CORREGIR: 0,
+        REVISION: 0,
+        LISTOS: 0,
+      };
+
+      (this.proyectos || []).forEach((p) => {
+        if (this.filtroProyecto && String(p.proyect_id) !== String(this.filtroProyecto)) return;
+        if (this.filtroSoloDirector && !this.esDirector(p.funcion)) return;
+
+        (p.habilitaciones || []).forEach((hab) => {
+          if (this.filtroMes !== "" && Number(hab.mes) !== Number(this.filtroMes)) return;
+          if (this.filtroPeriodo !== "" && String(hab.idper ?? p.idper ?? "") !== String(this.filtroPeriodo)) return;
+
+          conteo.TODOS++;
+          if (["HABILITADO", "NO_LLENADO"].includes(hab.estado)) {
+            conteo.PENDIENTES++;
+          } else if (hab.estado === "DEVUELTO_OBSERVACIONES") {
+            conteo.CORREGIR++;
+          } else if (hab.estado === "ENTREGADO_REVISION") {
+            conteo.REVISION++;
+          } else if (["LISTO_IMPRIMIR", "FIRMADO"].includes(hab.estado)) {
+            conteo.LISTOS++;
+          }
+        });
+      });
+
+      return conteo;
+    },
+    proyectosFiltrados() {
+      const hayFiltroInforme =
+        this.filtroEstado !== "TODOS" || this.filtroMes !== "" || this.filtroPeriodo !== "";
+
+      return (this.proyectos || [])
+        .filter((p) => {
+          if (this.filtroProyecto && String(p.proyect_id) !== String(this.filtroProyecto)) return false;
+          if (this.filtroSoloDirector && !this.esDirector(p.funcion)) return false;
+          return true;
+        })
+        .map((p) => {
+          const habilitacionesFiltradas = (p.habilitaciones || []).filter((hab) => {
+            if (this.filtroMes !== "" && Number(hab.mes) !== Number(this.filtroMes)) {
+              return false;
+            }
+            if (this.filtroPeriodo !== "" && String(hab.idper ?? p.idper ?? "") !== String(this.filtroPeriodo)) {
+              return false;
+            }
+            if (this.filtroEstado === "PENDIENTES") {
+              return ["HABILITADO", "NO_LLENADO"].includes(hab.estado);
+            }
+            if (this.filtroEstado === "CORREGIR") {
+              return hab.estado === "DEVUELTO_OBSERVACIONES";
+            }
+            if (this.filtroEstado === "REVISION") {
+              return hab.estado === "ENTREGADO_REVISION";
+            }
+            if (this.filtroEstado === "LISTOS") {
+              return ["LISTO_IMPRIMIR", "FIRMADO"].includes(hab.estado);
+            }
+            return true;
+          });
+
+          return {
+            ...p,
+            habilitacionesFiltradas,
+          };
+        })
+        .filter((p) => (!hayFiltroInforme ? true : p.habilitacionesFiltradas.length > 0));
+    },
     actividadPadreSeleccionada() {
       return this.obtenerActividadObj(this.formSubactividad.id_actividades);
     },
@@ -1912,12 +2184,6 @@ export default {
       if (!this.anioSeleccionado) return todas;
       return todas.filter((a) => String(a.anio_actividad) === String(this.anioSeleccionado));
     },
-    /**
-     * Agrupa jerárquicamente:
-     * Componente / Objetivo -> Bloque de Actividad (Actividad Principal arriba + Subactividades debajo)
-     * Garantiza que si se crea una subactividad o luego se agrega/selecciona la actividad principal,
-     * las subactividades siempre aparezcan ordenadas debajo de su actividad principal.
-     */
     gruposPorComponente() {
       const grupos = [];
       const mapaComp = new Map();
@@ -1970,7 +2236,10 @@ export default {
   async mounted() {
     try {
       this.isLoading = true;
-      const usuario = await getMe();
+      const [usuario] = await Promise.all([
+        getMe(),
+        this.cargarPeriodosLectivos(),
+      ]);
       this.PersonalInfo = usuario;
       this.UsuarioInfo = useUsuario();
 
@@ -1991,6 +2260,33 @@ export default {
     }
   },
   methods: {
+    async cargarPeriodosLectivos() {
+      try {
+        const res = await API.get(`${this.baseUrl}/getPeriodosLectivos`, {
+          params: { all: "true" },
+        });
+        this.periodosLectivos = res.data?.data || res.data || [];
+      } catch (e) {
+        try {
+          const resFallback = await API.get("/getPeriodosLectivos", {
+            params: { all: "true" },
+          });
+          this.periodosLectivos = resFallback.data?.data || resFallback.data || [];
+        } catch (err) {
+          console.warn("No se pudieron cargar los períodos lectivos:", err);
+          this.periodosLectivos = [];
+        }
+      }
+    },
+
+    limpiarFiltros() {
+      this.filtroEstado = "TODOS";
+      this.filtroPeriodo = "";
+      this.filtroMes = "";
+      this.filtroProyecto = "";
+      this.filtroSoloDirector = false;
+    },
+
     async cargarProyectos() {
       const listaOriginal = this.getProyectosDetalles;
       if (!listaOriginal || listaOriginal.length === 0) {
@@ -2163,7 +2459,6 @@ export default {
       return (this.formularioData?.tablas_requeridas || []).includes(nombreTabla);
     },
 
-    // --- Helpers de Componente -> Actividad -> Subactividad ---
     obtenerActividadObj(idActividad) {
       if (!idActividad) return null;
       return (this.formularioData?.catalogos_proyecto?.actividades || []).find(
@@ -2327,7 +2622,6 @@ export default {
               this.targetFilaSubactividad.numero_horas = nuevaSub.horas || 0;
             }
           } else if (this.agregarFilaAlCrearSub) {
-            // Se agrega a la matriz; gracias a gruposPorComponente se ubica automáticamente debajo de su Actividad Principal
             this.matricesForm.actividades_seguimiento.push({
               es_subactividad: true,
               id_actividades: nuevaSub.id_actividades,
@@ -2372,7 +2666,6 @@ export default {
       });
     },
 
-    // --- Helpers de Docentes ---
     estaDocenteSeleccionado(ciDoc) {
       return Boolean(this.docentesSeleccionadosMap[ciDoc]?.seleccionado);
     },
@@ -2446,7 +2739,6 @@ export default {
       }
     },
 
-    // --- Helpers de Estudiantes (`invi_informe_asistencia_estudiantes`) ---
     onBuscarEstudiantesInput() {
       if (this.busquedaEstudiante.trim().length < 2) {
         this.resultadosEstudiantes = [];
@@ -2503,7 +2795,6 @@ export default {
       });
     },
 
-    // --- Helpers de Beneficiarios y Cascada Provincia -> Cantón -> Parroquia ---
     agregarFilaBeneficiario() {
       this.matricesForm.beneficiarios.push({
         tipo_beneficiario: "DIRECTO",
@@ -2560,11 +2851,13 @@ export default {
     onCambioCantonBeneficiario(ben) {
       ben.idparroquia = null;
     },
+
     fechaHoraActualLocal() {
       const ahora = new Date();
       const pad = (n) => String(n).padStart(2, "0");
       return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(ahora.getDate())}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
     },
+
     quitarFotoNueva(idx) {
       const item = this.fotosNuevas[idx];
       if (item?.preview) {
@@ -2572,6 +2865,7 @@ export default {
       }
       this.fotosNuevas.splice(idx, 1);
     },
+
     obtenerUbicacionEvidencia(item) {
       if (!navigator.geolocation) {
         mostraralertas2("Tu navegador no soporta geolocalización.", "warning");
@@ -2586,6 +2880,7 @@ export default {
         }
       );
     },
+
     onSeleccionarFotos(e) {
       const archivos = Array.from(e.target.files || []);
       const fechaDefecto = this.fechaHoraActualLocal();
@@ -2695,15 +2990,14 @@ export default {
       this.descargando[key] = true;
       try {
         const { data } = await API.get(`${this.baseUrl}/docente/habilitaciones/${hab.id_habilitacion}/generar-pdf`);
-
-        await generarPdfInformeOficial(data);
-       if (data.error) {
-            mostraralertas2(data.mensaje, "error");
-            return;
+        if (data.error) {
+          mostraralertas2(data.mensaje, "error");
+          return;
         }
+        await generarPdfInformeOficial(data);
       } catch (error) {
-        console.error('Error generando PDF:', error);
-        mostraralertas2(error.response?.data?.mensaje || 'No se pudo generar el PDF oficial.', "error");
+        console.error("Error generando PDF:", error);
+        mostraralertas2(error.response?.data?.mensaje || "No se pudo generar el PDF oficial.", "error");
       } finally {
         this.descargando[key] = false;
       }

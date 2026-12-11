@@ -240,12 +240,6 @@
                     <span class="text-xs font-bold text-brand-600 dark:text-brand-400">
                       {{ fmt.codigo_formato }}
                     </span>
-                    <span
-                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                      :class="badgeEstado(fmt.estado_llenado)"
-                    >
-                      {{ textoEstado(fmt.estado_llenado) }}
-                    </span>
                   </div>
 
                   <p class="text-xs font-semibold text-gray-800 dark:text-gray-200">
@@ -263,21 +257,33 @@
                 </div>
 
                 <div class="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    @click="abrirModalHabilitar(proy, fmt)"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-500 text-white text-[11px] font-semibold hover:bg-brand-600 transition-colors"
-                  >
-                    Habilitar llenado
-                  </button>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      @click="abrirModalHabilitar(proy, fmt)"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-500 text-white text-[11px] font-semibold hover:bg-brand-600 transition-colors"
+                    >
+                      Habilitar llenado
+                    </button>
+
+                    <button
+                      v-if="fmt.ultima_habilitacion"
+                      type="button"
+                      @click="verDetalleInforme(fmt.ultima_habilitacion.id_habilitacion)"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-700 text-[11px] font-medium hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    >
+                      Revisar / Ver
+                    </button>
+                  </div>
 
                   <button
-                    v-if="fmt.ultima_habilitacion"
+                    v-if="fmt.puede_eliminar"
                     type="button"
-                    @click="verDetalleInforme(fmt.ultima_habilitacion.id_habilitacion)"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-700 text-[11px] font-medium hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    @click="confirmarEliminarAsignacion(proy, fmt)"
+                    title="Eliminar asignación (sin información llenada)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50/70 text-red-600 text-[11px] font-semibold hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950/70 transition-colors"
                   >
-                    Revisar / Ver
+                    Eliminar
                   </button>
                 </div>
               </div>
@@ -417,7 +423,13 @@
                   {{ textoEstado(item.estado) }}
                 </span>
                 <p
-                  v-if="item.observaciones_revision"
+                  v-if="item.fecha_subida_firmado"
+                  class="text-[10px] text-teal-600 dark:text-teal-400 font-medium mt-1"
+                >
+                  Firmado: {{ formatearFechaHora(item.fecha_subida_firmado) }}
+                </p>
+                <p
+                  v-else-if="item.observaciones_revision"
                   class="text-[10px] text-gray-400 mt-1 max-w-[180px] truncate mx-auto"
                   :title="item.observaciones_revision"
                 >
@@ -426,13 +438,25 @@
               </td>
 
               <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  @click="verDetalleInforme(item.id_habilitacion)"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
-                >
-                  Visualizar y Revisar
-                </button>
+                <div class="inline-flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    @click="verDetalleInforme(item.id_habilitacion)"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
+                  >
+                    Visualizar y Revisar
+                  </button>
+
+                  <button
+                    v-if="item.puede_eliminar"
+                    type="button"
+                    @click="confirmarEliminarHabilitacion(item)"
+                    title="Eliminar registro sin llenar"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50/70 text-red-600 text-xs font-semibold hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950/70 transition-colors"
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -637,6 +661,33 @@
               class="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0"
             >
               ✕
+            </button>
+          </div>
+          <!-- Banner si el informe ya cuenta con PDF firmado -->
+          <div
+            v-if="detalleActual.habilitacion.estado === 'FIRMADO' || detalleActual.habilitacion.ruta_pdf_firmado"
+            class="p-3.5 rounded-xl bg-teal-50/80 border border-teal-200 dark:bg-teal-950/30 dark:border-teal-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div class="text-xs">
+              <p class="font-bold text-teal-800 dark:text-teal-300">
+                Documento Firmado Disponible
+              </p>
+              <p class="text-teal-700 dark:text-teal-400 text-[11px]">
+                Subido el:
+                <strong>{{ formatearFechaHora(detalleActual.habilitacion.fecha_subida_firmado) }}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              :disabled="abriendoPdfId === detalleActual.habilitacion.id_habilitacion"
+              @click="verPdfFirmado(detalleActual.habilitacion.id_habilitacion)"
+              class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 shrink-0"
+            >
+              {{
+                abriendoPdfId === detalleActual.habilitacion.id_habilitacion
+                  ? 'Abriendo PDF...'
+                  : 'Visualizar PDF Firmado'
+              }}
             </button>
           </div>
 
@@ -1420,6 +1471,51 @@
         </div>
       </template>
     </Modal>
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: CONFIRMAR ELIMINACIÓN DE ASIGNACIÓN NO LLENADA               -->
+    <!-- ===================================================================== -->
+    <Modal v-if="modalEliminarAbierto" @close="modalEliminarAbierto = false">
+      <template #body>
+        <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400 font-bold text-sm">
+              !
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-gray-800 dark:text-white">
+                Eliminar Asignación Sin Llenar
+              </h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                ¿Estás seguro de eliminar <strong>{{ itemAEliminar?.titulo }}</strong>
+                del proyecto <strong>{{ itemAEliminar?.proyecto }}</strong>?
+              </p>
+              <p class="text-[11px] text-red-600 dark:text-red-400 mt-2">
+                Esta acción solo se permite porque el formato no tiene información registrada.
+              </p>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
+            <button
+              type="button"
+              :disabled="eliminando"
+              @click="modalEliminarAbierto = false"
+              class="h-9 px-4 rounded-lg border border-gray-300 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              :disabled="eliminando"
+              @click="ejecutarEliminacion"
+              class="h-9 px-4 rounded-lg bg-red-600 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {{ eliminando ? 'Eliminando...' : 'Sí, Eliminar' }}
+            </button>
+          </div>
+        </div>
+      </template>
+    </Modal>
   </div>
 </template>
 
@@ -1486,7 +1582,7 @@ export default {
         observaciones_revision: "",
         nueva_fecha_limite: "",
       },
-
+      abriendoPdfId: null,
       meses: [
         { num: 1, nombre: "Enero" },
         { num: 2, nombre: "Febrero" },
@@ -1507,9 +1603,13 @@ export default {
         { valor: "ENTREGADO_REVISION", etiqueta: "Entregados para revisión" },
         { valor: "DEVUELTO_OBSERVACIONES", etiqueta: "Devueltos con observaciones" },
         { valor: "LISTO_IMPRIMIR", etiqueta: "Listos para imprimir y firmar" },
+        { valor: "FIRMADO", etiqueta: "Firmados" },
         { valor: "NO_LLENADO", etiqueta: "No se ha llenado" },
         { valor: "HABILITADO", etiqueta: "Habilitados (en curso)" },
       ],
+      modalEliminarAbierto: false,
+      eliminando: false,
+      itemAEliminar: null,
     };
   },
   computed: {
@@ -1655,6 +1755,7 @@ export default {
     this.limpiarBlobsEvidencias();
   },
   methods: {
+    
     async cargarCatalogos() {
       try {
         const res = await API.get(`${this.baseUrl}/catalogos`);
@@ -1669,7 +1770,26 @@ export default {
         console.warn("Error cargando catálogos de seguimiento:", error);
       }
     },
+    async verPdfFirmado(idHabilitacion) {
+      this.abriendoPdfId = idHabilitacion;
+      try {
+        const resp = await API.get(`${this.baseUrl}/informes/${idHabilitacion}/pdf-firmado`, {
+          responseType: "blob",
+        });
+        const pdfBlob = new Blob([resp.data], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        window.open(blobUrl, "_blank", "noopener,noreferrer");
 
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      } catch (error) {
+        mostraralertas2(
+          "No se pudo abrir el archivo PDF firmado o aún no ha sido cargado.",
+          "error"
+        );
+      } finally {
+        this.abriendoPdfId = null;
+      }
+    },
     cambiarPestana(tab) {
       this.pestanaActiva = tab;
       this.aplicarFiltros();
@@ -1947,6 +2067,7 @@ export default {
         ENTREGADO_REVISION: "Entregado para revisión",
         DEVUELTO_OBSERVACIONES: "Devuelto con observaciones",
         LISTO_IMPRIMIR: "Proyecto listo para imprimir y firmar",
+        FIRMADO: "Firmado",
         NO_LLENADO: "No se ha llenado",
       };
       return mapa[estado] || estado || "Pendiente";
@@ -1958,6 +2079,7 @@ export default {
         HABILITADO: "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
         ENTREGADO_REVISION: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
         DEVUELTO_OBSERVACIONES: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+        FIRMADO: "bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800",
         LISTO_IMPRIMIR: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
         NO_LLENADO: "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300",
       };
@@ -1989,6 +2111,56 @@ export default {
     formatearFechaHora(fecha) {
       if (!fecha) return "No definida";
       return String(fecha).replace("T", " ").slice(0, 16);
+    },
+    confirmarEliminarAsignacion(proyecto, formato) {
+      this.itemAEliminar = {
+        tipo: "ASIGNACION",
+        id: formato.id_proyecto_formato,
+        titulo: `${formato.codigo_formato} - ${formato.nombre_formato}`,
+        proyecto: proyecto.proyect_nombre,
+      };
+      this.modalEliminarAbierto = true;
+    },
+
+    confirmarEliminarHabilitacion(item) {
+      const periodoTexto = item.mes
+        ? ` (${this.nombreMes(item.mes)} ${item.anio || ""})`
+        : item.anio
+        ? ` (${item.anio})`
+        : "";
+
+      this.itemAEliminar = {
+        tipo: "HABILITACION",
+        id: item.id_habilitacion,
+        titulo: `${item.plantilla?.codigo_formato || ""} - ${item.plantilla?.nombre_formato || "Informe"}${periodoTexto}`,
+        proyecto: item.proyecto?.proyect_nombre || item.proyecto?.proyect_titulo || `Proyecto #${item.proyect_id}`,
+      };
+      this.modalEliminarAbierto = true;
+    },
+
+    async ejecutarEliminacion() {
+      if (!this.itemAEliminar) return;
+
+      this.eliminando = true;
+      try {
+        const endpoint =
+          this.itemAEliminar.tipo === "ASIGNACION"
+            ? `${this.baseUrl}/asignaciones/${this.itemAEliminar.id}`
+            : `${this.baseUrl}/habilitaciones/${this.itemAEliminar.id}`;
+
+        const res = await API.delete(endpoint);
+        mostraralertas2(res.data?.mensaje || "Eliminado correctamente.", "success");
+        this.modalEliminarAbierto = false;
+        this.itemAEliminar = null;
+        this.refrescarVista();
+      } catch (error) {
+        mostraralertas2(
+          error?.response?.data?.mensaje || "No se pudo eliminar la asignación.",
+          "error"
+        );
+      } finally {
+        this.eliminando = false;
+      }
     },
   },
 };
