@@ -122,6 +122,7 @@ class DocenteInformesController extends Controller
                     'version'                   => $hab->plantilla->version ?? '1.0',
                     'mes'                       => $hab->mes,
                     'anio'                      => $hab->anio,
+                    'idper'                     => $hab->idper,
                     'periodo'                   => $hab->periodoLectivo,
                     'fecha_habilitacion'        => !empty($hab->fecha_habilitacion) ? Carbon::parse($hab->fecha_habilitacion)->format('Y-m-d H:i') : null,
                     'fecha_limite'              => $fechaLimite ? $fechaLimite->format('Y-m-d H:i') : null,

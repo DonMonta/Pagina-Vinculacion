@@ -68,6 +68,10 @@ class Invi_proyectos extends Model
         'proyect_archivo',
         'proyect_aprobado'
     ];
+    public function resolucion_aprobacion()
+    {
+        return $this->hasOne(Invi_resolucion_aprobacion::class, 'proyect_id', 'proyect_id');
+    }
     public function invi_detalle_integrante()
     {
         return $this->hasMany(Invi_deta_inte::class, 'proyect_id');

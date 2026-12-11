@@ -148,6 +148,8 @@ Route::prefix('vin')->group(function () {
         Route::post('integrantes/guardar', [Invi_proyectosController::class, 'guardarCambios']);
         //Definición de endpoint para obtener las estadísticas de proyectos y integrantes
         Route::get('dashboard/stats', [Invi_proyectosController::class, 'getStats']);
+        Route::post('proyectos/{id}/aprobar', [Invi_proyectosController::class, 'aprobarProyecto']);
+        Route::get('proyectos/{id}/certificado-aprobacion', [Invi_proyectosController::class, 'getDatosCertificadoAprobacion']);
          //Definición de endpoint para generar un reporte de participantes en formato CACES
         Route::get('proyectos/{id}/exportar-caces', [Invi_proyectosController::class, 'exportarParticipantesCACES']);
         Route::get('proyectos/exportar-caces-general', [Invi_proyectosController::class, 'exportarParticipantesCACESGeneral']);
@@ -404,6 +406,9 @@ Route::prefix('vin')->group(function () {
         Route::get('seguimiento/bandeja-revision', [SeguimientoProyectosController::class, 'bandejaRevision']);
         Route::get('seguimiento/informes/{idHabilitacion}', [SeguimientoProyectosController::class, 'detalleInforme']);
         Route::post('seguimiento/informes/{idHabilitacion}/revisar', [SeguimientoProyectosController::class, 'revisarInforme']);
+        Route::delete('seguimiento/asignaciones/{idProyectoFormato}', [SeguimientoProyectosController::class, 'eliminarAsignacionFormato']);
+        Route::delete('seguimiento/habilitaciones/{idHabilitacion}', [SeguimientoProyectosController::class, 'eliminarHabilitacion']);
+        Route::get('seguimiento/informes/{idHabilitacion}/pdf-firmado', [SeguimientoProyectosController::class, 'verPdfFirmado']);
         /**
          * Informes
          */

@@ -78,6 +78,7 @@ use App\Models\Invi_programa;
 use App\Models\Invi_detalle_programa;
 use App\Models\Obj_pol_plandne;
 use App\Models\Invi_detalle_result_verifi;
+use App\Models\Invi_resolucion_aprobacion;
 use App\Models\Asignaturas;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -100,7 +101,8 @@ class Invi_proyectosController extends Controller
             $searchQuery = $request->input('search_query');
             $idConvocatoria = $request->input('id_convocatoria');
 
-            $query = Invi_proyectos::select('invi_proyectos.*')
+            $query = Invi_proyectos::with('resolucion_aprobacion')
+                ->select('invi_proyectos.*')
                 ->where('proyect_tipo', '=', 'VINCULACIÓN');
 
             if (! empty($searchQuery)) {
@@ -4152,5 +4154,271 @@ class Invi_proyectosController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $archivoSeguro . '"',
         ]);
+    }
+    /**
+     * Aprueba el proyecto (proyect_aprobado = 1) y registra su resolución oficial.
+     */
+    public function aprobarProyecto(Request $request, string $id): JsonResponse
+    {
+        $request->validate([
+            'numero_resolucion' => 'required|string|max:100',
+            'fecha_emision'     => 'required|date',
+            'anio_ejecucion'    => 'required|digits:4',
+            'estado_aprobacion' => 'required|string|max:50',
+            'organo_aprueba'    => 'required|string|max:200',
+            'tipo_sesion'       => 'required|string|max:50',
+            'elaborado_tipo'    => 'required|in:DEPARTAMENTO,PERSONA',
+            'elaborado_por'     => 'required|string|max:200',
+            'revisado_por'      => 'required|string|max:200',
+            'aprobado_por'      => 'required|string|max:200',
+            'observaciones'     => 'nullable|string',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $proyecto = Invi_proyectos::findOrFail($id);
+            $user = Auth::user();
+
+            // 1. Actualizar bandera de aprobación en invi_proyectos
+            $proyecto->proyect_aprobado = 1;
+            $proyecto->save();
+
+            // 2. Registrar o actualizar la resolución asociada
+            $resolucion = Invi_resolucion_aprobacion::updateOrCreate(
+                ['proyect_id' => $proyecto->proyect_id],
+                [
+                    'numero_resolucion' => trim($request->numero_resolucion),
+                    'fecha_emision'     => $request->fecha_emision,
+                    'anio_ejecucion'    => $request->anio_ejecucion,
+                    'estado_aprobacion' => $request->estado_aprobacion,
+                    'organo_aprueba'    => trim($request->organo_aprueba),
+                    'tipo_sesion'       => $request->tipo_sesion,
+                    'elaborado_tipo'    => $request->elaborado_tipo,
+                    'elaborado_por'     => trim($request->elaborado_por),
+                    'revisado_por'      => trim($request->revisado_por),
+                    'aprobado_por'      => trim($request->aprobado_por),
+                    'observaciones'     => $request->observaciones,
+                    'usuario_registro'  => $user->NombUsu ?? null,
+                ]
+            );
+
+            DB::commit();
+
+            // 3. Registro en Bitácora
+            try {
+                Bitacora::create([
+                    'bt_usuario'     => $user->NombUsu ?? 'SISTEMA',
+                    'bt_fechahora'   => Carbon::now(),
+                    'bt_accion'      => 'APROBACIÓN DE PROYECTO - VINCULACIÓN',
+                    'bt_ippc'        => $request->ip(),
+                    'bt_observacion' => "USUARIO: " . ($user->NombUsu ?? 'N/A') . " APROBÓ EL PROYECTO {$proyecto->proyect_cod} MEDIANTE RESOLUCIÓN NRO. {$resolucion->numero_resolucion}",
+                ]);
+            } catch (\Exception $ex) {
+                Log::error('Error bitácora en aprobarProyecto: ' . $ex->getMessage());
+            }
+
+            return response()->json([
+                'status'     => true,
+                'message'    => 'Proyecto aprobado y resolución registrada correctamente.',
+                'proyecto'   => $proyecto,
+                'resolucion' => $resolucion,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status'  => false,
+                'message' => 'Error al aprobar el proyecto: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Obtiene toda la información estructurada para generar el PDF del Certificado de Aprobación.
+     */
+    public function getDatosCertificadoAprobacion(string $id): JsonResponse
+    {
+        try {
+            $proyecto = Invi_proyectos::with([
+                'resolucion_aprobacion',
+                'invi_detalle_integrante' => function ($q) {
+                    $q->where('estado', 1);
+                },
+                'invi_detalle_integrante.funciones',
+                'invi_detalle_integrante.informacionPersonalD.titulos.nivel',
+                'invi_detalle_integrante.informacionpersonal',
+            ])->findOrFail($id);
+
+            if ((int) $proyecto->proyect_aprobado !== 1 || !$proyecto->resolucion_aprobacion) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'El proyecto aún no cuenta con una resolución de aprobación registrada.',
+                ], 422);
+            }
+
+            $resolucion = $proyecto->resolucion_aprobacion;
+
+            // Formatear fecha en español: "12 de diciembre de 2024"
+            Carbon::setLocale('es');
+            $fechaEmisionTexto = Carbon::parse($resolucion->fecha_emision)
+                ->translatedFormat('d \d\e F \d\e Y');
+
+            // Clasificar equipo del proyecto
+            $director = null;
+            $subdirector = null;
+            $docentes = [];
+            $estudiantes = [];
+
+            foreach ($proyecto->invi_detalle_integrante as $int) {
+                $funcion = mb_strtoupper(trim($int->funciones->nombre_funcion ?? ''), 'UTF-8');
+
+                if ($int->informacionPersonalD) {
+                    $infoDoc = $this->formatearPersonaConTitulo($int->informacionPersonalD);
+
+                    if (str_contains($funcion, 'SUBDIRECTOR')) {
+                        $subdirector = [
+                            'etiqueta' => $infoDoc['es_mujer'] ? 'Subdirectora' : 'Subdirector',
+                            'nombre'   => $infoDoc['nombre_completo_titulo'],
+                        ];
+                    } elseif (str_contains($funcion, 'DIRECTOR')) {
+                        $director = [
+                            'etiqueta' => $infoDoc['es_mujer'] ? 'Directora' : 'Director',
+                            'nombre'   => $infoDoc['nombre_completo_titulo'],
+                        ];
+                    } elseif (str_contains($funcion, 'DOCENTE')) {
+                        $docentes[] = $infoDoc['nombre_completo_titulo'];
+                    }
+                } elseif ($int->informacionpersonal && str_contains($funcion, 'ESTUDIANTE')) {
+                    $est = $int->informacionpersonal;
+                    $rawEst = trim(($est->NombInfPer ?? '') . ' ' . ($est->ApellInfPer ?? '') . ' ' . ($est->ApellMatInfPer ?? ''));
+                    $estudiantes[] = mb_convert_case(mb_strtolower($rawEst, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+                }
+            }
+
+            // Obtener Director/Directora de Vinculación desde invi_equipo_depart
+            $equipoDirVinc = \App\Models\Invi_equipo_depart::with([
+                'equipo_roles',
+                'informacionpersonald.titulos.nivel',
+            ])
+                ->where('estado_equipo_dep', 1)
+                ->whereHas('equipo_roles', function ($q) {
+                    $q->where('estado_rol', 1)
+                    ->where('nombre_rol', 'LIKE', '%Director%')
+                    ->where('nombre_rol', 'NOT LIKE', '%Subdirector%');
+                })
+                ->first();
+
+            $directorVinculacion = [
+                'nombre' => 'Director/a de Vinculación con la Sociedad',
+                'cargo'  => 'Director/a de Vinculación con la Sociedad',
+            ];
+
+            if ($equipoDirVinc && $equipoDirVinc->informacionpersonald) {
+                $infoDirVinc = $this->formatearPersonaConTitulo($equipoDirVinc->informacionpersonald);
+                $directorVinculacion = [
+                    'nombre' => $infoDirVinc['nombre_completo_titulo'],
+                    'cargo'  => $infoDirVinc['es_mujer']
+                        ? 'Directora de Vinculación con la Sociedad'
+                        : 'Director de Vinculación con la Sociedad',
+                ];
+            }
+
+            // Duración en meses
+            $duracionMeses = $proyecto->proyect_duracion_mes;
+            if (empty($duracionMeses) && $proyecto->fechainicio && $proyecto->fechafin) {
+                $duracionMeses = Carbon::parse($proyecto->fechainicio)->diffInMonths(Carbon::parse($proyecto->fechafin));
+            }
+
+            return response()->json([
+                'status' => true,
+                'data'   => [
+                    'proyect_id'           => $proyecto->proyect_id,
+                    'proyect_cod'          => $proyecto->proyect_cod,
+                    'proyect_nombre'       => $proyecto->proyect_nombre,
+                    'proyect_titulo'       => $proyecto->proyect_titulo,
+                    'duracion_meses'       => $duracionMeses,
+                    'resolucion'           => [
+                        'numero_resolucion'   => $resolucion->numero_resolucion,
+                        'fecha_emision'       => $resolucion->fecha_emision,
+                        'fecha_emision_texto' => $fechaEmisionTexto,
+                        'anio_ejecucion'      => $resolucion->anio_ejecucion,
+                        'organo_aprueba'      => $resolucion->organo_aprueba,
+                        'tipo_sesion'         => $resolucion->tipo_sesion,
+                        'elaborado_tipo'      => $resolucion->elaborado_tipo,
+                        'elaborado_por'       => $resolucion->elaborado_por,
+                        'revisado_por'        => $resolucion->revisado_por,
+                        'aprobado_por'        => $resolucion->aprobado_por,
+                    ],
+                    'equipo' => [
+                        'director'    => $director,
+                        'subdirector' => $subdirector,
+                        'docentes'    => $docentes,
+                        'estudiantes' => $estudiantes,
+                    ],
+                    'director_vinculacion' => $directorVinculacion,
+                ],
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Error al obtener datos del certificado: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Helper privado para formatear Prefijo (3er nivel) + Nombres + Sufijo (4to nivel).
+     */
+    private function formatearPersonaConTitulo($persona): array
+    {
+        $esMujer = strtoupper(trim($persona->GeneroPer ?? '')) === 'F';
+
+        $tituloGrado = $persona->titulos->first(fn($t) => optional($t->nivel)->nv_numnivel == 3);
+        $tituloPosgrado = $persona->titulos->first(fn($t) => optional($t->nivel)->nv_numnivel == 4);
+
+        $prefijo = $esMujer ? 'Sra.' : 'Sr.';
+        if ($tituloGrado) {
+            $textoGrado = mb_strtolower($tituloGrado->ad_titulo);
+            if (str_contains($textoGrado, 'licencia')) {
+                $prefijo = $esMujer ? 'Lcda.' : 'Lcdo.';
+            } elseif (
+                str_contains($textoGrado, 'ingenier') || str_contains($textoGrado, 'ing.') ||
+                str_contains($textoGrado, 'ingeniería') || str_contains($textoGrado, 'tecnolog')
+            ) {
+                $prefijo = 'Ing.';
+            } elseif (str_contains($textoGrado, 'econom') || str_contains($textoGrado, 'econ.')) {
+                $prefijo = 'Econ.';
+            } elseif (str_contains($textoGrado, 'abogad') || str_contains($textoGrado, 'abg.')) {
+                $prefijo = 'Abg.';
+            } elseif (str_contains($textoGrado, 'arquitect') || str_contains($textoGrado, 'arq.')) {
+                $prefijo = 'Arq.';
+            } elseif (str_contains($textoGrado, 'doctor') || str_contains($textoGrado, 'medicin')) {
+                $prefijo = $esMujer ? 'Dra.' : 'Dr.';
+            } else {
+                $prefijo = 'Prof.';
+            }
+        }
+
+        $sufijo = '';
+        if ($tituloPosgrado) {
+            $textoPosgrado = mb_strtolower($tituloPosgrado->ad_titulo);
+            if (str_contains($textoPosgrado, 'phd') || str_contains($textoPosgrado, 'doctorado') || str_contains($textoPosgrado, 'doctor')) {
+                $sufijo = ', PhD.';
+                if ($prefijo === 'Prof.' || $prefijo === 'Sr.' || $prefijo === 'Sra.') {
+                    $prefijo = $esMujer ? 'Dra.' : 'Dr.';
+                }
+            } elseif (str_contains($textoPosgrado, 'msc') || str_contains($textoPosgrado, 'science') || str_contains($textoPosgrado, 'ciencias')) {
+                $sufijo = ', MSc.';
+            } else {
+                $sufijo = ', Mgtr.';
+            }
+        }
+
+        $nombreRaw = trim(($persona->NombInfPer ?? '') . ' ' . ($persona->ApellInfPer ?? '') . ' ' . ($persona->ApellMatInfPer ?? ''));
+        $nombresFormateados = mb_convert_case(mb_strtolower($nombreRaw, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+
+        return [
+            'es_mujer'               => $esMujer,
+            'nombre_completo_titulo' => trim("{$prefijo} {$nombresFormateados}{$sufijo}"),
+        ];
     }
 }

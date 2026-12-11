@@ -23,6 +23,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 
 class SeguimientoProyectosController extends Controller
@@ -153,6 +154,7 @@ class SeguimientoProyectosController extends Controller
             $formatosDetalle = $proyecto->invi_proyectos_formatos->map(function ($pf) use (&$todasHabilitaciones) {
                 foreach ($pf->habilitaciones as $hab) {
                     $hab->porcentaje_llenado = $this->calcularPorcentajeLlenado($hab);
+                    $hab->puede_eliminar = !$this->habilitacionTieneContenido($hab);
                     $todasHabilitaciones->push($hab);
                 }
 
@@ -165,6 +167,7 @@ class SeguimientoProyectosController extends Controller
                     'nombre_formato'      => $pf->plantilla->nombre_formato ?? 'Formato sin nombre',
                     'version'             => $pf->plantilla->version ?? '1.0',
                     'estado_llenado'      => $ultimaHab ? $ultimaHab->estado : ($pf->estado_llenado ?: 'PENDIENTE'),
+                    'puede_eliminar'      => !$this->asignacionFormatoTieneContenido($pf),
                     'ultima_habilitacion' => $ultimaHab,
                     'historial'           => $pf->habilitaciones,
                 ];
@@ -385,6 +388,7 @@ class SeguimientoProyectosController extends Controller
 
         $items = collect($paginated->items())->map(function ($hab) {
             $hab->porcentaje_llenado = $this->calcularPorcentajeLlenado($hab);
+            $hab->puede_eliminar = !$this->habilitacionTieneContenido($hab);
             return $hab;
         });
 
@@ -675,5 +679,217 @@ class SeguimientoProyectosController extends Controller
 
         return round(($cumplidos / $totalCriterios) * 100, 1);
     }
+    /**
+     * Elimina la asignación de un formato a un proyecto (invi_proyectos_formatos)
+     * ÚNICAMENTE si no tiene ninguna habilitación o respuesta llenada.
+     */
+    public function eliminarAsignacionFormato($idProyectoFormato)
+    {
+        $this->sincronizarEstadosVencidos();
+
+        $pf = Invi_proyectos_formatos::with(['plantilla', 'habilitaciones'])->find($idProyectoFormato);
+
+        if (!$pf) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'La asignación del formato no existe o ya fue eliminada.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        if ($this->asignacionFormatoTieneContenido($pf)) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'No se puede eliminar esta asignación porque el formato ya tiene información registrada o entregada.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $nombreFormato = $pf->plantilla->nombre_formato ?? 'Formato';
+
+        DB::transaction(function () use ($pf) {
+            $idsHabilitaciones = $pf->habilitaciones->pluck('id_habilitacion');
+
+            if ($idsHabilitaciones->isNotEmpty()) {
+                Invi_respuestas_manuales_formato::whereIn('id_habilitacion', $idsHabilitaciones)->delete();
+                $pf->habilitaciones()->delete();
+            }
+
+            $pf->delete();
+        });
+
+        return response()->json([
+            'error'   => false,
+            'mensaje' => "Asignación del formato ({$nombreFormato}) eliminada correctamente.",
+        ]);
+    }
+
+    /**
+     * Elimina una habilitación puntual (invi_habilitaciones_informes) desde la bandeja
+     * ÚNICAMENTE si no fue llenada (0% avance y sin informe asociado).
+     */
+    public function eliminarHabilitacion($idHabilitacion)
+    {
+        $this->sincronizarEstadosVencidos();
+
+        $hab = Invi_habilitaciones_informes::with(['plantilla', 'proyectoFormato'])->find($idHabilitacion);
+
+        if (!$hab) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'El registro de habilitación no existe o ya fue eliminado.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        if ($this->habilitacionTieneContenido($hab)) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'No se puede eliminar este registro porque ya contiene información llenada.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        DB::transaction(function () use ($hab) {
+            $pf = $hab->proyectoFormato;
+
+            Invi_respuestas_manuales_formato::where('id_habilitacion', $hab->id_habilitacion)->delete();
+            $hab->delete();
+
+            if ($pf) {
+                $ultimaRestante = Invi_habilitaciones_informes::where('id_proyecto_formato', $pf->id_proyecto_formato)
+                    ->orderByDesc('id_habilitacion')
+                    ->first();
+
+                $pf->update([
+                    'estado_llenado' => $ultimaRestante ? $ultimaRestante->estado : 'PENDIENTE',
+                ]);
+            }
+        });
+
+        return response()->json([
+            'error'   => false,
+            'mensaje' => 'Asignación/habilitación sin llenar eliminada correctamente.',
+        ]);
+    }
+
+    // =========================================================================
+    // HELPERS DE VERIFICACIÓN DE CONTENIDO LLENADO
+    // =========================================================================
+
+    private function habilitacionTieneContenido(Invi_habilitaciones_informes $hab): bool
+    {
+        if (in_array($hab->estado, ['ENTREGADO_REVISION', 'DEVUELTO_OBSERVACIONES', 'LISTO_IMPRIMIR'], true)) {
+            return true;
+        }
+
+        if (!empty($hab->id_informes)) {
+            return true;
+        }
+
+        if ($this->calcularPorcentajeLlenado($hab) > 0) {
+            return true;
+        }
+
+        $camposIds = Invi_campos_plantilla::where('id_plantilla', $hab->id_plantilla)
+            ->pluck('id_campo_plantilla');
+
+        if ($camposIds->isNotEmpty()) {
+            $tieneRespuestas = Invi_respuestas_manuales_formato::where('proyect_id', $hab->proyect_id)
+                ->where(function ($q) use ($hab) {
+                    $q->where('id_habilitacion', $hab->id_habilitacion)
+                      ->orWhereNull('id_habilitacion');
+                })
+                ->whereIn('id_campo_plantilla', $camposIds)
+                ->whereNotNull('valor_texto')
+                ->where('valor_texto', '!=', '')
+                ->exists();
+
+            if ($tieneRespuestas) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function asignacionFormatoTieneContenido(Invi_proyectos_formatos $pf): bool
+    {
+        if (in_array($pf->estado_llenado, ['ENTREGADO_REVISION', 'DEVUELTO_OBSERVACIONES', 'LISTO_IMPRIMIR'], true)) {
+            return true;
+        }
+
+        foreach ($pf->habilitaciones as $hab) {
+            if ($this->habilitacionTieneContenido($hab)) {
+                return true;
+            }
+        }
+
+        $camposIds = Invi_campos_plantilla::where('id_plantilla', $pf->id_plantilla)
+            ->pluck('id_campo_plantilla');
+
+        if ($camposIds->isNotEmpty()) {
+            $tieneRespuestas = Invi_respuestas_manuales_formato::where('proyect_id', $pf->proyect_id)
+                ->whereIn('id_campo_plantilla', $camposIds)
+                ->whereNotNull('valor_texto')
+                ->where('valor_texto', '!=', '')
+                ->exists();
+
+            if ($tieneRespuestas) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+    /**
+     * Devuelve el archivo PDF firmado asociado a una habilitación/entrega
+     * para visualizarlo en el navegador.
+     */
+    public function verPdfFirmado($idHabilitacion)
+    {
+        $hab = Invi_habilitaciones_informes::with(['plantilla', 'proyecto'])->find($idHabilitacion);
+
+        if (!$hab) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'Registro de informe no encontrado.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        if (empty($hab->ruta_pdf_firmado)) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'Este informe aún no tiene un archivo PDF firmado registrado.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        $ruta = ltrim((string) $hab->ruta_pdf_firmado, '/');
+        $rutaSinStorage = Str::startsWith($ruta, 'storage/') ? Str::after($ruta, 'storage/') : $ruta;
+        $fullPath = null;
+
+        if (Storage::disk('local')->exists($ruta)) {
+            $fullPath = rtrim((string) config('filesystems.disks.local.root'), '/\\')
+                . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $ruta);
+        } elseif (Storage::disk('public')->exists($rutaSinStorage)) {
+            $fullPath = rtrim((string) config('filesystems.disks.public.root'), '/\\')
+                . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rutaSinStorage);
+        } elseif (file_exists(public_path($ruta))) {
+            $fullPath = public_path($ruta);
+        }
+
+        if (!$fullPath || !file_exists($fullPath)) {
+            return response()->json([
+                'error'   => true,
+                'mensaje' => 'El archivo PDF firmado no se encuentra disponible en el servidor.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        $codigo = $hab->plantilla->codigo_formato ?? 'INFORME';
+        $proyCod = $hab->proyecto->proyect_cod ?? $hab->proyect_id;
+        $nombreDescarga = Str::slug("{$codigo}_{$proyCod}_firmado", '_') . '.pdf';
+
+        return response()->file($fullPath, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $nombreDescarga . '"',
+        ]);
+    }
+
 
 }
